@@ -22,3 +22,9 @@ dependencies:
 
 flutter:
   uses-material-design: true
+
+# path_provider_android >= 2.3 and shared_preferences_android >= 2.5 build native C++
+# (package "jni") which needs a complete NDK. Older releases are pure Kotlin/Pigeon.
+dependency_overrides:
+  path_provider_android: '>=2.2.0 <2.3.0'
+  shared_preferences_android: '>=2.4.0 <2.5.0'
