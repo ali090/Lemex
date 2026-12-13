@@ -175,10 +175,11 @@ class ErrorView extends StatelessWidget {
             Icon(Icons.error_outline,
                 size: 40, color: Theme.of(context).colorScheme.error),
             const SizedBox(height: 10),
-            Text(message,
-                maxLines: 6,
-                overflow: TextOverflow.ellipsis,
-                textAlign: TextAlign.center),
+            Flexible(
+              child: SingleChildScrollView(
+                child: SelectableText(message, textAlign: TextAlign.center),
+              ),
+            ),
             if (onRetry != null) ...[
               const SizedBox(height: 12),
               FilledButton.tonal(onPressed: onRetry, child: Text(tr('retry'))),
