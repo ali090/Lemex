@@ -20,6 +20,14 @@ if [ ! -f android/app/build.gradle ] && [ ! -f android/app/build.gradle.kts ]; t
   rm -rf test
 fi
 
+# flutter create writes an analysis_options.yaml that needs flutter_lints; use ours.
+cat > analysis_options.yaml <<'OPT'
+# Lemex does not use flutter_lints; keep the analyzer defaults.
+analyzer:
+  errors:
+    deprecated_member_use: ignore
+OPT
+
 APP_GRADLE=""
 APP_GRADLE_KTS=0
 if [ -f android/app/build.gradle.kts ]; then APP_GRADLE=android/app/build.gradle.kts; APP_GRADLE_KTS=1;

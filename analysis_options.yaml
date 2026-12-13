@@ -1,0 +1,4 @@
+# Lemex does not use flutter_lints; keep the analyzer defaults.
+analyzer:
+  errors:
+    deprecated_member_use: ignore
