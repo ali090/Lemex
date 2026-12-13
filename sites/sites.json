@@ -1,0 +1,114 @@
+{
+  "name": "Lemex Arabic sites catalog",
+  "note": "A directory of websites, NOT installable extensions. 'scrapable' marks sites that fit a Lemex JS source (video/comic/gallery). Checked from the page only on 2026-12-13; selectors and Cloudflare status still have to be tested on a phone.",
+  "sites": [
+    {
+      "id": "ristoanime",
+      "name": "RistoAnime",
+      "url": "https://ristoanime.cc/",
+      "mirrors": ["https://ristoanime.me/"],
+      "type": "video",
+      "category": "anime",
+      "lang": "ar",
+      "adult": false,
+      "scrapable": true,
+      "notes": "ristoanime.me redirects (302) to ristoanime.cc. Content not inspected."
+    },
+    {
+      "id": "kawaiianime",
+      "name": "Kawaii Anime",
+      "url": "https://kawaiianime.cc/",
+      "mirrors": [],
+      "type": "video",
+      "category": "anime",
+      "lang": "ar",
+      "adult": false,
+      "scrapable": true,
+      "notes": "Anime with Arabic subtitles or dubbing. Page loaded without a Cloudflare challenge."
+    },
+    {
+      "id": "shahiid-anime",
+      "name": "Shahiid Anime",
+      "url": "https://shahiid-anime.net/",
+      "mirrors": [],
+      "type": "video",
+      "category": "anime",
+      "lang": "ar",
+      "adult": false,
+      "scrapable": true,
+      "notes": "Translated and dubbed anime, films and some foreign series, with episode lists. Loaded without a Cloudflare challenge."
+    },
+    {
+      "id": "arabic-toons",
+      "name": "Arabic Toons",
+      "url": "https://www.arabic-toons.com/",
+      "mirrors": [],
+      "type": "video",
+      "category": "cartoons",
+      "lang": "ar",
+      "adult": false,
+      "scrapable": true,
+      "notes": "Cartoons, anime, films, children's books and wallpapers (family content). Loaded without a Cloudflare challenge."
+    },
+    {
+      "id": "ani-cli-arabic",
+      "name": "ani-cli-arabic",
+      "url": "https://ani-cli-arabic.dev/",
+      "mirrors": [],
+      "type": "tool",
+      "category": "anime",
+      "lang": "en",
+      "adult": false,
+      "scrapable": false,
+      "notes": "A Python command-line tool (pip + mpv), not a website to scrape. Useful only as a reference for how Arabic anime sources can be read."
+    },
+    {
+      "id": "vysetv",
+      "name": "VyseTV",
+      "url": "https://vysetv.cc/",
+      "mirrors": [],
+      "type": "app",
+      "category": "streaming app",
+      "lang": "en",
+      "adult": false,
+      "scrapable": false,
+      "notes": "Promotes an open-source streaming app (torrent/debrid), not a content site. English."
+    },
+    {
+      "id": "al-fann",
+      "name": "Al-Fann",
+      "url": "https://www.al-fann.net/",
+      "mirrors": [],
+      "type": "audio",
+      "category": "music",
+      "lang": "ar",
+      "adult": false,
+      "scrapable": false,
+      "notes": "Arabic music (songs, albums); non-members are limited to 12 songs per hour and must log in. Lemex has no audio type."
+    },
+    {
+      "id": "rwaq",
+      "name": "Rwaq",
+      "url": "https://rwaq.org/",
+      "mirrors": [],
+      "type": "courses",
+      "category": "education",
+      "lang": "ar",
+      "adult": false,
+      "scrapable": false,
+      "notes": "Online learning platform (free and paid courses). Not a Lemex content type."
+    },
+    {
+      "id": "edraak",
+      "name": "Edraak",
+      "url": "https://www.edraak.org/",
+      "mirrors": [],
+      "type": "courses",
+      "category": "education",
+      "lang": "ar",
+      "adult": false,
+      "scrapable": false,
+      "notes": "Free MOOCs (Queen Rania Foundation). Not a Lemex content type."
+    }
+  ]
+}
