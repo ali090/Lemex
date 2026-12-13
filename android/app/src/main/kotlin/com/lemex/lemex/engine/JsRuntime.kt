@@ -33,10 +33,12 @@ class JsRuntime(private val client: OkHttpClient) {
             }
             qjs.evaluate<Any?>(PRELUDE)
             qjs.evaluate<Any?>(code)
-            val expr = "(async () => JSON.stringify(await Lemex.__invoke(" +
-                JSONObject.quote(method) + ", " + JSONObject.quote(argsJson) +
-                ")))()"
-            return qjs.evaluate<String>(expr)
+            // Module code can use top-level await, so the promise is really awaited
+            // (a plain async IIFE would be returned as an unresolved Promise object).
+            val expr = "globalThis.__out = JSON.stringify(await Lemex.__invoke(" +
+                JSONObject.quote(method) + ", " + JSONObject.quote(argsJson) + "));"
+            qjs.evaluate<Any?>(expr, "invoke.js", true)
+            return qjs.evaluate<String>("globalThis.__out")
         } finally {
             qjs.close()
         }
