@@ -8,10 +8,9 @@ const CFG = {
     { id: 'series', label: 'مسلسلات', path: '/cartoon.php' },
     { id: 'movies', label: 'أفلام', path: '/movies.php' },
   ],
-  // UNVERIFIED pagination scheme; the first page of each section works without it.
-  pageUrl: function (path, p) { return CFG.base + path + '?page=' + p; },
-  hasMore: function (html, page) { return html.indexOf('page=' + (page + 1)) >= 0; },
+  pageUrl: function (path, p) { return CFG.base + path + '?next=' + p; },
+  hasMore: function (html, page) { return html.indexOf('next=' + (page + 1)) >= 0; },
   searchLocal: true, // site search is script-driven
   isEpisodeUrl: function (u) { return /-\d+\.html$/.test(u) && !/anime-streaming\.html$/.test(u); },
-  isItemUrl: function (u) { return /\.html$/.test(u); },
+  isItemUrl: function (u) { return /-anime-streaming\.html$/.test(u); },
 };

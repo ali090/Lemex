@@ -21,8 +21,9 @@ function abs(u, base) {
   if (!u) return null;
   u = String(u).trim();
   if (!u || u.startsWith('data:') || u.startsWith('javascript:') || u.startsWith('#')) return null;
-  if (u.startsWith('//')) return 'https:' + u;
-  return Lemex.url.resolve(base || (CFG.base + '/'), u);
+  if (u.startsWith('//')) u = 'https:' + u;
+  else u = Lemex.url.resolve(base || (CFG.base + '/'), u);
+  return u ? String(u).replace(/#.*$/, '') : null;
 }
 function clean(s) { return String(s || '').replace(/\s+/g, ' ').trim(); }
 function pick(el, names) {
@@ -39,7 +40,31 @@ function diag(html, r) {
   return 'status=' + (r ? r.status : '?') + ' len=' + html.length +
     ' title="' + clean(title).slice(0, 60) + '"' +
     ' a=' + Lemex.html.select(html, 'a[href]').length +
-    ' img=' + Lemex.html.select(html, 'img').length;
+    ' img=' + Lemex.html.select(html, 'img').length + sampleLinks(html);
+}
+function sampleLinks(html) {
+  const seen = [];
+  for (const a of Lemex.html.select(html, 'a[href]')) {
+    const u = abs(a.attrs.href);
+    if (!u || !sameSite(u)) continue;
+    const path = u.replace(/^https?:\/\/[^\/]+/, '') || '/';
+    if (seen.indexOf(path) < 0) seen.push(path);
+    if (seen.length >= 14) break;
+  }
+  return ' links=[' + seen.join(' , ') + ']';
+}
+function scriptHints(html) {
+  const out = [];
+  const re = /[^\n;{}]{0,90}(?:ajax|\.load\(|iframe|embed|player|\.php\?)[^\n;{}]{0,110}/gi;
+  const scripts = Lemex.html.select(html, 'script');
+  for (const sc of scripts) {
+    const src = sc.attrs.src;
+    if (src && out.length < 8 && !/jquery|bootstrap|analytics|gtag|adsbygoogle/i.test(src)) out.push('src:' + src.slice(0, 80));
+    const body = sc.text || '';
+    let m, n = 0;
+    while ((m = re.exec(body)) !== null && n < 2 && out.length < 8) { out.push(clean(m[0])); n++; }
+  }
+  return out.join(' || ');
 }
 async function getHtml(url, referer) {
   const r = await Lemex.http.get(url, { headers: Object.assign({}, H, referer ? { Referer: referer } : {}) });
@@ -88,6 +113,20 @@ function parseList(html, page) {
     if (!title || title.length > 160) continue;
     seen.add(url);
     out.push({ id: url, title: title, cover: cover, headers: H });
+  }
+  if (!out.length) {
+    for (const a of Lemex.html.select(html, 'a[href]')) {
+      const url = abs(a.attrs.href);
+      if (!url || !sameSite(url) || seen.has(url)) continue;
+      if (/\/(page|category|tag|author|wp-[a-z]+|feed)\//.test(url) || url.indexOf('?') >= 0) continue;
+      if (CFG.isItemUrl && !CFG.isItemUrl(url)) continue;
+      const heading = Lemex.html.first(a.html, 'h1,h2,h3,h4,h5,.title,.name');
+      const bg = /url\(["']?([^"')]+)["']?\)/.exec(a.outer || '') || /data-(?:bg|background|image)=["']([^"']+)["']/.exec(a.outer || '');
+      const title = clean(a.attrs.title || (heading && heading.text) || '');
+      if (!title || title.length > 160 || (!heading && !bg && !a.attrs.title)) continue;
+      seen.add(url);
+      out.push({ id: url, title: title, cover: bg ? abs(bg[1]) : null, headers: H });
+    }
   }
   const more = html.indexOf('/page/' + (page + 1)) >= 0 ||
     /rel=["']next["']/i.test(html) || /class=["'][^"']*\bnext\b[^"']*["']/i.test(html) ||
@@ -194,7 +233,7 @@ async function resolveMedia(pageUrl) {
   }
   if (!streams.length) {
     throw new Error('No playable stream found on ' + pageUrl + '. Embeds seen: ' +
-      (embeds.map(hostOf).filter(Boolean).join(', ') || 'none') + '. ' + diag(html, { status: 200 }));
+      (embeds.map(hostOf).filter(Boolean).join(', ') || 'none') + '. ' + diag(html, { status: 200 }) + ' scripts=[' + scriptHints(html) + ']');
   }
   return { kind: 'video', streams: streams, subtitles: [], headers: {} };
 }
@@ -248,7 +287,15 @@ Lemex.source({
     } else if (chapters.length > 1) {
       chapters.reverse(); // sites usually list the newest first
     }
-    if (!chapters.length) chapters.push({ id: id, title: title || 'Play' });
+    if (!chapters.length) {
+      // Series page that lists seasons / sub-pages as cards instead of episode links.
+      for (const it of parseList(html, 1).items) {
+        if (it.id !== id && !seen.has(it.id)) { seen.add(it.id); chapters.push({ id: it.id, title: it.title, n: epNum(it.title + ' ' + it.id) }); }
+      }
+    }
+    if (!chapters.length) {
+      throw new Error('No episodes found on ' + id + '. ' + diag(html, { status: 200 }));
+    }
     return {
       id: id, title: title, cover: cover, description: desc,
       tags: Lemex.html.select(html, 'a[rel="tag"], .genres a, .genre a, .tags a').map(function (t) { return clean(t.text); }).filter(Boolean).slice(0, 20),
