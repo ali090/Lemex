@@ -50,6 +50,12 @@ if ! grep -q "^lemex.cloudstream" android/gradle.properties; then
   printf '\n# Set to true to compile CloudStream (.cs3) plugin support (see README)\nlemex.cloudstream=false\n' >> android/gradle.properties
 fi
 
+# Low-memory phones: single worker, Kotlin compiles inside the Gradle JVM.
+for kv in "org.gradle.workers.max=1" "org.gradle.parallel=false" "kotlin.compiler.execution.strategy=in-process"; do
+  k="${kv%%=*}"
+  grep -q "^$k=" android/gradle.properties || echo "$kv" >> android/gradle.properties
+done
+
 # --- 2c. manifest ---------------------------------------------------------------
 M=android/app/src/main/AndroidManifest.xml
 if ! grep -q "android.permission.INTERNET" "$M"; then
