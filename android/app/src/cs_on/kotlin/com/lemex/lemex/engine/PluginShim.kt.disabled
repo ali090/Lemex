@@ -1,0 +1,21 @@
+// OPTIONAL SHIM - only needed if loading a .cs3 fails with:
+//   NoClassDefFoundError: com.lagradost.cloudstream3.plugins.Plugin
+// The CloudStream *app* defines `Plugin`; some library versions do not ship it.
+// If that happens, rename this file to PluginShim.kt (remove ".disabled") and rebuild.
+// If the build then reports "Duplicate class ...plugins.Plugin", the library already
+// contains it: delete the shim again.
+
+package com.lagradost.cloudstream3.plugins
+
+import android.content.Context
+import android.content.res.Resources
+
+abstract class Plugin : BasePlugin() {
+    /** Called by Lemex right after the plugin class is instantiated. */
+    open fun load(context: Context) {
+        load()
+    }
+
+    var resources: Resources? = null
+    var openSettings: ((context: Context) -> Unit)? = null
+}

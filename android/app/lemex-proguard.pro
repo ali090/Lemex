@@ -1,0 +1,7 @@
+-keep class com.dokar.quickjs.** { *; }
+-keep class com.lemex.lemex.engine.** { *; }
+-keep class com.lagradost.cloudstream3.** { *; }
+-dontwarn com.lagradost.cloudstream3.**
+-dontwarn org.jsoup.**
+-dontwarn okhttp3.**
+-dontwarn okio.**

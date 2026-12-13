@@ -1,0 +1,24 @@
+name: lemex
+description: Lemex - extensible adult media browser (video, comics, galleries) with JS and CloudStream plugins.
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: '>=3.5.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+  http: ^1.2.2
+  shared_preferences: ^2.3.3
+  path_provider: ^2.1.5
+  scrollable_positioned_list: ^0.3.8
+  cached_network_image: ^3.4.1
+  media_kit: ^1.1.11
+  media_kit_video: ^1.2.5
+  media_kit_libs_android_video: ^1.3.6
+
+flutter:
+  uses-material-design: true

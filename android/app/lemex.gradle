@@ -1,0 +1,38 @@
+// Applied from android/app/build.gradle(.kts) by tools/setup.sh.
+// Adds Lemex's native engine dependencies and chooses whether CloudStream
+// (.cs3) support is compiled in.
+
+def csProp = project.findProperty('lemex.cloudstream')
+def csEnabled = (csProp != null && csProp.toString() == 'true')
+def csDep = project.findProperty('lemex.cloudstream.dep') ?:
+        'com.github.recloudstream.cloudstream:library:v4.8.0'
+
+android {
+    defaultConfig {
+        minSdk = 24
+    }
+    sourceSets {
+        main {
+            java.srcDir(csEnabled ? 'src/cs_on/kotlin' : 'src/cs_off/kotlin')
+        }
+    }
+    buildTypes {
+        release {
+            proguardFiles file('lemex-proguard.pro')
+        }
+    }
+}
+
+repositories {
+    maven { url 'https://jitpack.io' }
+}
+
+dependencies {
+    implementation 'io.github.dokar3:quickjs-kt:1.1.3'
+    implementation 'org.jsoup:jsoup:1.17.2'
+    implementation 'com.squareup.okhttp3:okhttp:4.12.0'
+    implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1'
+    if (csEnabled) {
+        implementation csDep
+    }
+}

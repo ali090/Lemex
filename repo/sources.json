@@ -1,0 +1,21 @@
+{
+  "name": "Lemex demo repository",
+  "sources": [
+    {
+      "id": "demo-gallery",
+      "name": "Demo (gallery)",
+      "version": 1,
+      "type": "gallery",
+      "lang": "en",
+      "url": "demo-gallery.js"
+    },
+    {
+      "id": "demo-video",
+      "name": "Demo (video)",
+      "version": 1,
+      "type": "video",
+      "lang": "en",
+      "url": "demo-video.js"
+    }
+  ]
+}
