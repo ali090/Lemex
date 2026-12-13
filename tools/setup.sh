@@ -59,6 +59,10 @@ if ! grep -q "usesCleartextTraffic" "$M"; then
   sed -i 's/<application/<application android:usesCleartextTraffic="true"/' "$M"
 fi
 sed -i 's/android:label="[^"]*"/android:label="Lemex"/' "$M"
+# Flutter refuses to build without the v2 embedding marker.
+if ! grep -q "flutterEmbedding" "$M"; then
+  sed -i 's#</application>#        <meta-data android:name="flutterEmbedding" android:value="2" />\n    </application>#' "$M"
+fi
 
 flutter pub get
 echo
