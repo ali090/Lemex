@@ -16,6 +16,33 @@
       "type": "video",
       "lang": "en",
       "url": "demo-video.js"
+    },
+    {
+      "id": "shahiid-anime",
+      "name": "Shahiid Anime",
+      "version": 1,
+      "type": "video",
+      "lang": "ar",
+      "adult": false,
+      "url": "shahiid-anime.js"
+    },
+    {
+      "id": "arabic-toons",
+      "name": "Arabic Toons",
+      "version": 1,
+      "type": "video",
+      "lang": "ar",
+      "adult": false,
+      "url": "arabic-toons.js"
+    },
+    {
+      "id": "ristoanime",
+      "name": "RistoAnime",
+      "version": 1,
+      "type": "video",
+      "lang": "ar",
+      "adult": false,
+      "url": "ristoanime.js"
     }
   ]
 }
