@@ -261,7 +261,10 @@ class _ExtensionsPageState extends State<ExtensionsPage> {
               height: 22,
               child: CircularProgressIndicator(strokeWidth: 2.5))
           : FilledButton.tonal(
-              onPressed: () => _install(e), child: Text(tr('install'))),
+              onPressed: (e.kind == 'cs3' && !app.csAvailable)
+                  ? null
+                  : () => _install(e),
+              child: Text(tr('install'))),
     );
   }
 }
