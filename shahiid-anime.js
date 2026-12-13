@@ -59,16 +59,21 @@ function diag(html, r) {
     ' a=' + Lemex.html.select(html, 'a[href]').length +
     ' img=' + Lemex.html.select(html, 'img').length + sampleLinks(html);
 }
+function shortPath(u) {
+  return decodeSafe(u.replace(/^https?:\/\/[^\/]+/, '') || '/').slice(0, 45);
+}
 function sampleLinks(html) {
-  const seen = [];
+  // Prefer links that wrap an image or heading (real content), then the rest.
+  const cards = [], rest = [];
   for (const a of Lemex.html.select(html, 'a[href]')) {
     const u = abs(a.attrs.href);
     if (!u || !sameSite(u)) continue;
-    const path = u.replace(/^https?:\/\/[^\/]+/, '') || '/';
-    if (seen.indexOf(path) < 0) seen.push(path);
-    if (seen.length >= 14) break;
+    const p = shortPath(u);
+    const isCard = a.html.indexOf('<img') >= 0 || /<h[1-6]/.test(a.html);
+    const list = isCard ? cards : rest;
+    if (cards.indexOf(p) < 0 && rest.indexOf(p) < 0 && list.length < 6) list.push(p);
   }
-  return ' links=[' + seen.join(' , ') + ']';
+  return ' cards=[' + cards.join(' , ') + '] other=[' + rest.slice(0, 4).join(' , ') + ']';
 }
 function scriptHints(html) {
   const out = [];
@@ -76,10 +81,10 @@ function scriptHints(html) {
   const scripts = Lemex.html.select(html, 'script');
   for (const sc of scripts) {
     const src = sc.attrs.src;
-    if (src && out.length < 8 && !/jquery|bootstrap|analytics|gtag|adsbygoogle/i.test(src)) out.push('src:' + src.slice(0, 80));
+    if (src && out.length < 5 && !/jquery|bootstrap|analytics|gtag|adsbygoogle/i.test(src)) out.push('src:' + src.slice(0, 60));
     const body = sc.text || '';
     let m, n = 0;
-    while ((m = re.exec(body)) !== null && n < 2 && out.length < 8) { out.push(clean(m[0])); n++; }
+    while ((m = re.exec(body)) !== null && n < 2 && out.length < 5) { out.push(clean(m[0]).slice(0, 110)); n++; }
   }
   return out.join(' || ');
 }
@@ -160,7 +165,7 @@ async function loadList(url, page) {
   if (r.status >= 400) throw new Error('HTTP ' + r.status + ': ' + url);
   const res = parseList(html, page);
   if (!res.items.length && page <= 1) {
-    throw new Error('No items found. ' + diag(html, r) + ' url=' + url);
+    throw new Error('No items. ' + diag(html, r));
   }
   return res;
 }
@@ -249,8 +254,7 @@ async function resolveMedia(pageUrl) {
     } catch (err) { /* try the next embed */ }
   }
   if (!streams.length) {
-    throw new Error('No playable stream found on ' + pageUrl + '. Embeds seen: ' +
-      (embeds.map(hostOf).filter(Boolean).join(', ') || 'none') + '. ' + diag(html, { status: 200 }) + ' scripts=[' + scriptHints(html) + ']');
+    throw new Error('No stream. embeds=[' + (embeds.map(hostOf).filter(Boolean).join(',') || 'none') + '] scripts=[' + scriptHints(html) + '] ' + diag(html, { status: 200 }));
   }
   return { kind: 'video', streams: streams, subtitles: [], headers: {} };
 }
@@ -311,7 +315,7 @@ Lemex.source({
       }
     }
     if (!chapters.length) {
-      throw new Error('No episodes found on ' + id + '. ' + diag(html, { status: 200 }));
+      throw new Error('No episodes. ' + diag(html, { status: 200 }));
     }
     return {
       id: id, title: title, cover: cover, description: desc,
