@@ -24,6 +24,13 @@ android {
     buildTypes {
         release {
             proguardFiles file('lemex-proguard.pro')
+            if (csEnabled) {
+                // CloudStream plugins are compiled against the full Kotlin stdlib, OkHttp,
+                // Jackson, etc.; shrinking (R8) would strip classes they need at runtime
+                // (e.g. "Failed resolution of: Lkotlin/text/Regex").
+                minifyEnabled = false
+                shrinkResources = false
+            }
         }
     }
 }
