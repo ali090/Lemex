@@ -27,7 +27,7 @@ flutter build apk --release --split-per-abi
 
 ## تفعيل إضافات CloudStream (.cs3)
 افتراضياً **مغلق** كي ينجح البناء الأول بلا مشاكل. لتفعيله:
-1. في `android/gradle.properties` غيّر إلى `lemex.cloudstream=true`
+1. مفعّل افتراضياً الآن (`lemex.cloudstream=true` في `android/gradle.properties`)
 2. أعد البناء. إن لم تُحلّ المكتبة جرّب إضافة السطر
    `lemex.cloudstream.dep=com.github.recloudstream.cloudstream:library-jvm:v4.8.0`
    أو نسخة أخرى (الاسم/الوسم الصحيح تجده في JitPack لمستودع recloudstream/cloudstream).

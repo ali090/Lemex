@@ -47,8 +47,9 @@ fi
 # --- 2b. gradle.properties -----------------------------------------------------
 touch android/gradle.properties
 if ! grep -q "^lemex.cloudstream" android/gradle.properties; then
-  printf '\n# Set to true to compile CloudStream (.cs3) plugin support (see README)\nlemex.cloudstream=false\n' >> android/gradle.properties
+  printf '\n# Set to true to compile CloudStream (.cs3) plugin support (see README)\nlemex.cloudstream=true\n' >> android/gradle.properties
 fi
+sed -i 's/^lemex.cloudstream=false/lemex.cloudstream=true/' android/gradle.properties
 
 # Low-memory phones: single worker, Kotlin compiles inside the Gradle JVM.
 for kv in "org.gradle.workers.max=1" "org.gradle.parallel=false" "kotlin.compiler.execution.strategy=in-process"; do

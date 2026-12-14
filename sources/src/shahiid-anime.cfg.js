@@ -12,5 +12,6 @@ const CFG = {
     return CFG.base + (p > 1 ? '/page/' + p : '') + '/?s=' + encodeURIComponent(q);
   },
   isEpisodeUrl: function (u) { return /\/episodes\/[^\/]+\/?$/.test(u); },
+  isSeasonUrl: function (u) { return /\/seasons\/[^\/]+\/?$/.test(u) && !/\/seasons\/series\/?$/.test(u); },
   isItemUrl: function (u) { return /\/(series|seriesDubbed|serieses|anime|episodes)\/[^\/]+\/?$/.test(u); },
 };
