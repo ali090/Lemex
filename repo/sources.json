@@ -20,7 +20,7 @@
     {
       "id": "shahiid-anime",
       "name": "Shahiid Anime",
-      "version": 4,
+      "version": 5,
       "type": "video",
       "lang": "ar",
       "adult": false,
@@ -29,7 +29,7 @@
     {
       "id": "arabic-toons",
       "name": "Arabic Toons",
-      "version": 4,
+      "version": 5,
       "type": "video",
       "lang": "ar",
       "adult": false,
@@ -38,7 +38,7 @@
     {
       "id": "ristoanime",
       "name": "RistoAnime",
-      "version": 4,
+      "version": 5,
       "type": "video",
       "lang": "ar",
       "adult": false,

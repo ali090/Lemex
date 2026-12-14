@@ -28,17 +28,44 @@ object CsHostImpl : CsHost {
 
     override suspend fun load(ctx: Context, id: String, path: String) {
         withContext(Dispatchers.IO) {
-            val zip = ZipFile(path)
-            val manifest = zip.use { z ->
-                val e = z.getEntry("manifest.json") ?: error("manifest.json missing in $path")
-                JSONObject(z.getInputStream(e).bufferedReader().readText())
+            val dexes = ArrayList<ByteArray>()
+            var manifest: JSONObject? = null
+            val names = ArrayList<String>()
+            ZipFile(path).use { z ->
+                val en = z.entries()
+                while (en.hasMoreElements()) {
+                    val e = en.nextElement()
+                    names.add(e.name)
+                    when {
+                        e.name == "manifest.json" ->
+                            manifest = JSONObject(z.getInputStream(e).bufferedReader().readText())
+                        Regex("classes\\d*\\.dex").matches(e.name) ->
+                            dexes.add(z.getInputStream(e).readBytes())
+                    }
+                }
             }
-            // Android 14+ refuses to load writable dex files.
-            File(path).setReadOnly()
+            val mf = manifest ?: error("manifest.json missing. Entries: $names")
+            if (dexes.isEmpty()) error("No classes.dex in the plugin. Entries: $names")
+            val className = mf.getString("pluginClassName")
 
+            // Load the dex bytes from memory: no file on disk is ever opened for
+            // execution, so Android 14's "writable dex" rule cannot interfere.
+            val loader: ClassLoader = if (android.os.Build.VERSION.SDK_INT >= 26) {
+                val bufs = Array(dexes.size) { i ->
+                    java.nio.ByteBuffer.allocateDirect(dexes[i].size).apply { put(dexes[i]); flip() }
+                }
+                dalvik.system.InMemoryDexClassLoader(bufs, ctx.classLoader)
+            } else {
+                File(path).setReadOnly()
+                PathClassLoader(path, ctx.classLoader)
+            }
             val before = APIHolder.allProviders.toSet()
-            val loader = PathClassLoader(path, ctx.classLoader)
-            val cls = loader.loadClass(manifest.getString("pluginClassName"))
+            val cls = try {
+                loader.loadClass(className)
+            } catch (e: ClassNotFoundException) {
+                val extra = e.suppressed.joinToString("; ") { it.toString() }
+                error("Class $className not found. dex=${dexes.size} entries=$names $extra")
+            }
             val inst = cls.getDeclaredConstructor().newInstance()
             try {
                 try {

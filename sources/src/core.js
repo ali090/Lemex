@@ -173,6 +173,16 @@ function unpackAll(text) {
   return out;
 }
 
+function expandText(text) {
+  // Reveal base64-encoded urls (atob("...")) and unpack p.a.c.k.e.r scripts.
+  let t = unpackAll(String(text));
+  const re = /atob\(\s*["']([A-Za-z0-9+\/=]{16,})["']\s*\)/g;
+  let m;
+  while ((m = re.exec(t)) !== null) {
+    try { t += '\n' + b64decode(m[1]); } catch (e) {}
+  }
+  return t;
+}
 function findMedia(text) {
   const t = String(text).replace(/\\\//g, '/').replace(/\\u0026/g, '&').replace(/&amp;/g, '&');
   const found = [];
@@ -180,6 +190,12 @@ function findMedia(text) {
   let m;
   while ((m = re.exec(t)) !== null) {
     if (found.indexOf(m[0]) < 0) found.push(m[0]);
+  }
+  // jwplayer / video.js style: file:"https://..." or "file":"..."  (no extension)
+  const re2 = /["']?(?:file|src|source)["']?\s*[:=]\s*["'](https?:\/\/[^"']+)["']/gi;
+  while ((m = re2.exec(t)) !== null) {
+    const u = m[1];
+    if (!/\.(js|css|png|jpe?g|gif|svg|webp|ico|vtt|srt)(\?|$)/i.test(u) && /(stream|video|play|hls|cdn|media|vod|m3u8|mp4|file)/i.test(u) && found.indexOf(u) < 0) found.push(u);
   }
   return found;
 }
@@ -222,22 +238,31 @@ async function resolveMedia(pageUrl) {
     seen.add(url);
     streams.push({ url: url, label: label, headers: { Referer: ref } });
   }
-  for (const u of findMedia(unpackAll(html))) push(u, qualityOf(u) || hostOf(u), pageUrl);
+  for (const u of findMedia(expandText(html))) push(u, qualityOf(u) || hostOf(u), pageUrl);
 
   const embeds = collectEmbeds(html, pageUrl);
-  for (const e of embeds.slice(0, 10)) {
-    if (isMediaUrl(e)) { push(e, qualityOf(e) || hostOf(e), pageUrl); continue; }
-    if (hostOf(e) === BASE_HOST && !/embed|player|play/i.test(e)) continue;
+  const notes = [];
+  async function scanEmbed(e, ref, depth) {
+    if (isMediaUrl(e)) { push(e, qualityOf(e) || hostOf(e), ref); return; }
+    if (hostOf(e) === BASE_HOST && !/embed|player|play/i.test(e)) return;
     try {
-      const r = await Lemex.http.get(e, { headers: { Referer: pageUrl, 'Accept-Language': H['Accept-Language'] } });
+      const r = await Lemex.http.get(e, { headers: { Referer: ref, 'Accept-Language': H['Accept-Language'] } });
+      const body = r.text || '';
       const origin = (/^https?:\/\/[^\/]+/i.exec(e) || [e])[0] + '/';
-      for (const u of findMedia(unpackAll(r.text || ''))) {
-        push(u, (hostOf(e) + ' ' + qualityOf(u)).trim(), origin);
+      const before = streams.length;
+      for (const u of findMedia(expandText(body))) push(u, (hostOf(e) + ' ' + qualityOf(u)).trim(), origin);
+      if (streams.length === before) {
+        const hint = (/(?:sources|file|player|setup|m3u8|mp4)[^\n]{0,100}/i.exec(body) || [''])[0];
+        notes.push(hostOf(e) + ':' + r.status + ':' + body.length + ':' + clean(hint).slice(0, 90));
+        if (depth < 1) {
+          for (const inner of collectEmbeds(body, e).slice(0, 4)) await scanEmbed(inner, e, depth + 1);
+        }
       }
-    } catch (err) { /* try the next embed */ }
+    } catch (err) { notes.push(hostOf(e) + ':ERR ' + String(err).slice(0, 60)); }
   }
+  for (const e of embeds.slice(0, 8)) await scanEmbed(e, pageUrl, 0);
   if (!streams.length) {
-    throw new Error('No stream. embeds=[' + (embeds.map(hostOf).filter(Boolean).join(',') || 'none') + '] scripts=[' + scriptHints(html) + '] ' + diag(html, { status: 200 }));
+    throw new Error('No stream. embeds=[' + (embeds.map(hostOf).filter(Boolean).join(',') || 'none') + '] notes=[' + notes.join(' | ') + '] scripts=[' + scriptHints(html) + '] ' + diag(html, { status: 200 }));
   }
   return { kind: 'video', streams: streams, subtitles: [], headers: {} };
 }
