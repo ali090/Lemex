@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import '../core/i18n.dart';
 import '../core/state.dart';
 import '../core/theme.dart';
+import 'accounts.dart';
+import 'backup_page.dart';
 
 class SettingsPage extends StatelessWidget {
   const SettingsPage({super.key});
@@ -75,14 +77,28 @@ class SettingsPage extends StatelessWidget {
                 value: app.oled,
                 onChanged: app.light ? null : app.setOled,
               ),
-              _title(context, '18+'),
+              _title(context, tr('accounts')),
+              if (app.current != null)
+                ListTile(
+                  leading: AccountAvatar(account: app.current!, size: 40),
+                  title: Text(app.current!.name),
+                  subtitle: Text(tr('switchAccount')),
+                  onTap: app.signOut,
+                ),
               ListTile(
-                leading: const Icon(Icons.verified_user_outlined),
-                title: Text(tr('resetAge')),
-                onTap: app.resetAge,
+                leading: const Icon(Icons.manage_accounts_outlined),
+                title: Text(tr('manageAccounts')),
+                onTap: () => Navigator.of(context).push(MaterialPageRoute(
+                    builder: (_) => const ManageAccountsPage())),
+              ),
+              ListTile(
+                leading: const Icon(Icons.backup_outlined),
+                title: Text(tr('backup')),
+                onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const BackupPage())),
               ),
               _title(context, tr('about')),
-              const ListTile(title: Text('Lemex 1.0.0')),
+              const ListTile(title: Text('Lemex 1.1.0')),
               ListTile(
                 title: Text(tr('libs')),
                 subtitle: const Text(

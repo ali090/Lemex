@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'engine.dart';
@@ -17,6 +18,30 @@ const defaultRepos = <String>[
 
 final AppState app = AppState();
 
+/// A local profile. Everything is stored on this device only.
+class Account {
+  final String id;
+  String name;
+  int color; // index into [accountColors]
+  Account(this.id, this.name, this.color);
+
+  factory Account.fromJson(Map j) =>
+      Account('${j['id']}', '${j['name']}', (j['color'] as num?)?.toInt() ?? 0);
+
+  Map<String, dynamic> toJson() => {'id': id, 'name': name, 'color': color};
+}
+
+const accountColors = <int>[
+  0xFF9D6BFF,
+  0xFF4DA3FF,
+  0xFF3DD6A0,
+  0xFFFFB74D,
+  0xFFFF6B8A,
+  0xFFE05CFF,
+  0xFF5CE1E6,
+  0xFFB0BEC5,
+];
+
 class AppState extends ChangeNotifier {
   late SharedPreferences _p;
 
@@ -24,7 +49,10 @@ class AppState extends ChangeNotifier {
   String accentId = 'violet';
   bool oled = true;
   bool light = false;
-  bool ageOk = false;
+
+  List<Account> accounts = [];
+  Account? current;
+  bool signedIn = false;
 
   List<SourceInfo> sources = [];
   List<String> repos = [];
@@ -49,18 +77,19 @@ class AppState extends ChangeNotifier {
     accentId = _p.getString('accent') ?? 'violet';
     oled = _p.getBool('oled') ?? true;
     light = _p.getBool('light') ?? false;
-    ageOk = _p.getBool('ageOk') ?? false;
     repos = _p.getStringList('repos') ?? List.of(defaultRepos);
     sources = _list('sources').map(SourceInfo.fromJson).toList();
-    for (final m in _list('favorites')) {
-      final i = Item.fromJson(m);
-      favorites[i.key] = i;
+    accounts = _list('accounts').map(Account.fromJson).toList();
+    final last = _p.getString('lastAccount');
+    if (accounts.isNotEmpty) {
+      current = accounts.firstWhere((a) => a.id == last,
+          orElse: () => accounts.first);
+      // A single profile signs in automatically; several show the picker.
+      if (accounts.length == 1) {
+        signedIn = true;
+        _loadAccountData();
+      }
     }
-    for (final m in _list('history')) {
-      final h = Progress.fromJson(m);
-      history[h.item.key] = h;
-    }
-    downloads = _list('downloads').map(DownloadRec.fromJson).toList();
     unawaited(bootEngine());
   }
 
@@ -75,6 +104,181 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> _put(String k, Object v) => _p.setString(k, jsonEncode(v));
+
+  /// Preference key for per-account data.
+  String _k(String name, [Account? a]) => 'a_${(a ?? current)?.id ?? 'none'}_$name';
+
+  void _loadAccountData() {
+    favorites.clear();
+    history.clear();
+    for (final m in _list(_k('favorites'))) {
+      final i = Item.fromJson(m);
+      favorites[i.key] = i;
+    }
+    for (final m in _list(_k('history'))) {
+      final h = Progress.fromJson(m);
+      history[h.item.key] = h;
+    }
+    downloads = _list(_k('downloads')).map(DownloadRec.fromJson).toList();
+  }
+
+  // ---------------------------------------------------------------- accounts
+
+  Future<void> _saveAccounts() async {
+    await _put('accounts', accounts.map((a) => a.toJson()).toList());
+    if (current != null) await _p.setString('lastAccount', current!.id);
+  }
+
+  Future<void> createAccount(String name, int color) async {
+    final a = Account(DateTime.now().millisecondsSinceEpoch.toString(),
+        name.trim().isEmpty ? 'Lemex' : name.trim(), color);
+    final first = accounts.isEmpty;
+    accounts = [...accounts, a];
+    if (first) {
+      // Data saved before accounts existed moves into the first profile.
+      for (final n in ['favorites', 'history', 'downloads']) {
+        final old = _p.getString(n);
+        if (old != null) {
+          await _p.setString(_k(n, a), old);
+          await _p.remove(n);
+        }
+      }
+    }
+    current = a;
+    signedIn = true;
+    await _saveAccounts();
+    _loadAccountData();
+    notifyListeners();
+  }
+
+  Future<void> signIn(Account a) async {
+    current = a;
+    signedIn = true;
+    await _p.setString('lastAccount', a.id);
+    _loadAccountData();
+    notifyListeners();
+  }
+
+  void signOut() {
+    signedIn = false;
+    notifyListeners();
+  }
+
+  Future<void> updateAccount(Account a, {String? name, int? color}) async {
+    if (name != null && name.trim().isNotEmpty) a.name = name.trim();
+    if (color != null) a.color = color;
+    await _saveAccounts();
+    notifyListeners();
+  }
+
+  Future<void> deleteAccount(Account a) async {
+    for (final n in ['favorites', 'history', 'downloads']) {
+      await _p.remove(_k(n, a));
+    }
+    accounts = accounts.where((x) => x.id != a.id).toList();
+    if (current?.id == a.id) {
+      current = accounts.isEmpty ? null : accounts.first;
+      signedIn = false;
+      favorites.clear();
+      history.clear();
+      downloads = [];
+    }
+    await _saveAccounts();
+    if (accounts.length == 1 && current != null) {
+      await signIn(current!);
+      return;
+    }
+    notifyListeners();
+  }
+
+  // ------------------------------------------------------------------ backup
+
+  /// Everything except downloaded files and installed plugin files.
+  Map<String, dynamic> exportBackup() {
+    return {
+      'app': 'lemex',
+      'version': 1,
+      'exported': DateTime.now().toIso8601String(),
+      'settings': {
+        'lang': lang,
+        'accent': accentId,
+        'oled': oled,
+        'light': light,
+      },
+      'repos': repos,
+      'accounts': [
+        for (final a in accounts)
+          {
+            'account': a.toJson(),
+            'favorites': a.id == current?.id
+                ? favorites.values.map((e) => e.toJson()).toList()
+                : _list(_k('favorites', a)),
+            'history': a.id == current?.id
+                ? history.values.map((e) => e.toJson()).toList()
+                : _list(_k('history', a)),
+          }
+      ],
+    };
+  }
+
+  /// Returns the number of accounts restored; throws on an invalid file.
+  Future<int> restoreBackup(String text) async {
+    final data = jsonDecode(text);
+    if (data is! Map || data['app'] != 'lemex') {
+      throw const FormatException('not a Lemex backup');
+    }
+    final st = data['settings'];
+    if (st is Map) {
+      lang = '${st['lang'] ?? lang}';
+      accentId = '${st['accent'] ?? accentId}';
+      oled = st['oled'] is bool ? st['oled'] as bool : oled;
+      light = st['light'] is bool ? st['light'] as bool : light;
+      await _p.setString('lang', lang);
+      await _p.setString('accent', accentId);
+      await _p.setBool('oled', oled);
+      await _p.setBool('light', light);
+    }
+    final rs = data['repos'];
+    if (rs is List) {
+      repos = {...repos, ...rs.map((e) => '$e')}.toList();
+      await _p.setStringList('repos', repos);
+    }
+    var n = 0;
+    for (final e in (data['accounts'] as List? ?? const []).cast<Map>()) {
+      final a = Account.fromJson(e['account'] as Map);
+      final i = accounts.indexWhere((x) => x.id == a.id);
+      if (i >= 0) {
+        accounts[i] = a;
+      } else {
+        accounts = [...accounts, a];
+      }
+      await _put(_k('favorites', a), e['favorites'] ?? []);
+      await _put(_k('history', a), e['history'] ?? []);
+      n++;
+    }
+    if (accounts.isNotEmpty && current == null) current = accounts.first;
+    if (current != null) {
+      current = accounts.firstWhere((x) => x.id == current!.id,
+          orElse: () => accounts.first);
+    }
+    await _saveAccounts();
+    if (current != null) _loadAccountData();
+    if (accounts.length == 1 && current != null) signedIn = true;
+    notifyListeners();
+    return n;
+  }
+
+  /// Folder where backup files are written (reachable with a file manager on most phones).
+  Future<Directory> backupDir() async {
+    Directory? d;
+    try {
+      d = await getExternalStorageDirectory();
+    } catch (_) {}
+    d ??= await getApplicationDocumentsDirectory();
+    final dir = Directory('${d.path}/backups');
+    await dir.create(recursive: true);
+    return dir;
+  }
 
   // ---------------------------------------------------------------- settings
 
@@ -99,18 +303,6 @@ class AppState extends ChangeNotifier {
   void setLight(bool v) {
     light = v;
     _p.setBool('light', v);
-    notifyListeners();
-  }
-
-  void confirmAge() {
-    ageOk = true;
-    _p.setBool('ageOk', true);
-    notifyListeners();
-  }
-
-  void resetAge() {
-    ageOk = false;
-    _p.setBool('ageOk', false);
     notifyListeners();
   }
 
@@ -234,20 +426,20 @@ class AppState extends ChangeNotifier {
     } else {
       favorites[i.key] = i;
     }
-    _put('favorites', favorites.values.map((e) => e.toJson()).toList());
+    _put(_k('favorites'), favorites.values.map((e) => e.toJson()).toList());
     notifyListeners();
   }
 
   void setProgress(Item item, Chapter ch, int pos, int total) {
     history[item.key] = Progress(item, ch.id, ch.title, pos, total,
         DateTime.now().millisecondsSinceEpoch);
-    _put('history', history.values.map((e) => e.toJson()).toList());
+    _put(_k('history'), history.values.map((e) => e.toJson()).toList());
     notifyListeners();
   }
 
   void removeHistory(String key) {
     history.remove(key);
-    _put('history', history.values.map((e) => e.toJson()).toList());
+    _put(_k('history'), history.values.map((e) => e.toJson()).toList());
     notifyListeners();
   }
 
@@ -267,7 +459,7 @@ class AppState extends ChangeNotifier {
   void addDownload(DownloadRec d) {
     downloads.removeWhere((x) => x.key == d.key);
     downloads.insert(0, d);
-    _put('downloads', downloads.map((e) => e.toJson()).toList());
+    _put(_k('downloads'), downloads.map((e) => e.toJson()).toList());
     notifyListeners();
   }
 
@@ -282,7 +474,7 @@ class AppState extends ChangeNotifier {
       }
     } catch (_) {}
     downloads.removeWhere((x) => x.key == d.key);
-    await _put('downloads', downloads.map((e) => e.toJson()).toList());
+    await _put(_k('downloads'), downloads.map((e) => e.toJson()).toList());
     notifyListeners();
   }
 }

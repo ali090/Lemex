@@ -191,11 +191,23 @@ class _DetailPageState extends State<DetailPage> {
                         ),
                       ],
                       const SizedBox(height: 20),
-                      Text(tr('chapters'),
-                          style: Theme.of(context)
-                              .textTheme
-                              .titleMedium
-                              ?.copyWith(fontWeight: FontWeight.w700)),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(tr('chapters'),
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .titleMedium
+                                    ?.copyWith(fontWeight: FontWeight.w700)),
+                          ),
+                          if (d.chapters.length > 1)
+                            TextButton.icon(
+                              onPressed: () => _downloadAll(d),
+                              icon: const Icon(Icons.download_for_offline_outlined),
+                              label: Text(tr('downloadAll')),
+                            ),
+                        ],
+                      ),
                       const SizedBox(height: 4),
                     ],
                   ),
@@ -228,11 +240,21 @@ class _DetailPageState extends State<DetailPage> {
     final current = hist != null && hist.chapterId == ch.id;
     Widget trailing;
     if (prog != null) {
-      trailing = SizedBox(
-        width: 22,
-        height: 22,
-        child: CircularProgressIndicator(
-            strokeWidth: 2.5, value: prog > 0 ? prog : null),
+      trailing = IconButton(
+        tooltip: tr('cancel'),
+        onPressed: () => DownloadManager.cancel(key),
+        icon: Stack(
+          alignment: Alignment.center,
+          children: [
+            SizedBox(
+              width: 26,
+              height: 26,
+              child: CircularProgressIndicator(
+                  strokeWidth: 2.5, value: prog > 0 ? prog : null),
+            ),
+            const Icon(Icons.close, size: 14),
+          ],
+        ),
       );
     } else if (dl != null) {
       trailing = IconButton(
@@ -267,6 +289,27 @@ class _DetailPageState extends State<DetailPage> {
     if (err != null) {
       messenger.showSnackBar(SnackBar(content: Text(err)));
     }
+  }
+
+  Future<void> _downloadAll(Detail d) async {
+    final s = _src;
+    if (s == null) return;
+    final messenger = ScaffoldMessenger.of(context);
+    final todo = [
+      for (final ch in d.chapters)
+        if (app.downloadFor(widget.item.key, ch.id) == null &&
+            !DownloadManager.progress.value
+                .containsKey('${widget.item.key}#${ch.id}'))
+          ch
+    ];
+    if (todo.isEmpty) return;
+    messenger.showSnackBar(
+        SnackBar(content: Text('${tr('queued')} (${todo.length})')));
+    await Future.wait([
+      for (final ch in todo) DownloadManager.start(widget.item, s, ch),
+    ]);
+    final err = DownloadManager.lastError.value;
+    if (err != null) messenger.showSnackBar(SnackBar(content: Text(err)));
   }
 
   Future<void> _confirmDelete(DownloadRec dl) async {

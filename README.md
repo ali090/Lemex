@@ -2,10 +2,10 @@
 
 تطبيق أندرويد (Flutter + Kotlin) لتصفح الفيديو والمانغا والصور عبر **إضافات** قابلة للتثبيت.
 الواجهة داكنة OLED بلون بنفسجي قابل للتخصيص، عربية (RTL) وإنجليزية.
-**المحتوى للبالغين فقط (+18)**؛ التطبيق لا يتضمن أي محتوى، والمصادر تضيفها أنت.
+التطبيق لا يتضمن أي محتوى، والمصادر تضيفها أنت.
 
 Lemex is an Android app (Flutter UI + native Kotlin engine) for browsing video, comics and
-galleries through installable extensions. Adults only (18+). The app ships with no content.
+galleries through installable extensions. The app ships with no content.
 
 ## المزايا
 - بحث موحّد في كل المصادر المثبتة، وصفحة رئيسية بصفوف أفقية لكل مصدر
@@ -45,4 +45,4 @@ shared_preferences، path_provider، scrollable_positioned_list،
 
 ## تنبيه
 أنت المسؤول عن الإضافات والمستودعات التي تضيفها وعن قانونية المحتوى في بلدك.
-التطبيق يطلب تأكيد أن عمرك 18 سنة أو أكثر عند أول تشغيل.
+عند أول تشغيل ينشئ التطبيق حساباً محلياً يبقى على الجهاز فقط (مفضلة وسجل متابعة لكل حساب)، مع نسخ احتياطي واستعادة من الإعدادات.
