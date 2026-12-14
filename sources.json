@@ -7,7 +7,10 @@
       "version": 1,
       "type": "gallery",
       "lang": "en",
-      "url": "demo-gallery.js"
+      "url": "demo-gallery.js",
+      "categories": [
+        "gallery"
+      ]
     },
     {
       "id": "demo-video",
@@ -15,34 +18,47 @@
       "version": 1,
       "type": "video",
       "lang": "en",
-      "url": "demo-video.js"
+      "url": "demo-video.js",
+      "categories": [
+        "movies"
+      ]
     },
     {
       "id": "shahiid-anime",
       "name": "Shahiid Anime",
-      "version": 5,
+      "version": 6,
       "type": "video",
       "lang": "ar",
       "adult": false,
-      "url": "shahiid-anime.js"
+      "url": "shahiid-anime.js",
+      "categories": [
+        "anime"
+      ]
     },
     {
       "id": "arabic-toons",
       "name": "Arabic Toons",
-      "version": 5,
+      "version": 6,
       "type": "video",
       "lang": "ar",
       "adult": false,
-      "url": "arabic-toons.js"
+      "url": "arabic-toons.js",
+      "categories": [
+        "cartoon",
+        "anime"
+      ]
     },
     {
       "id": "ristoanime",
       "name": "RistoAnime",
-      "version": 5,
+      "version": 6,
       "type": "video",
       "lang": "ar",
       "adult": false,
-      "url": "ristoanime.js"
+      "url": "ristoanime.js",
+      "categories": [
+        "anime"
+      ]
     }
   ]
 }
