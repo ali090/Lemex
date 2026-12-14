@@ -12,10 +12,6 @@ import com.lagradost.cloudstream3.APIHolder
 import com.lagradost.cloudstream3.MainAPI
 import com.lagradost.cloudstream3.utils.ExtractorApi
 
-@Retention(AnnotationRetention.RUNTIME)
-@Target(AnnotationTarget.CLASS)
-annotation class CloudstreamPlugin
-
 abstract class BasePlugin {
     /** Set by the loader; mirrors the app's behaviour. */
     var filename: String? = null
