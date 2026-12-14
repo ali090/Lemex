@@ -67,6 +67,7 @@ object CsHostImpl : CsHost {
                 error("Class $className not found. dex=${dexes.size} entries=$names $extra")
             }
             val inst = cls.getDeclaredConstructor().newInstance()
+            (inst as? com.lagradost.cloudstream3.plugins.BasePlugin)?.filename = id
             try {
                 try {
                     cls.getMethod("load", Context::class.java).invoke(inst, ctx)
