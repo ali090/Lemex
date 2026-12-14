@@ -1,5 +1,5 @@
 name: lemex
-description: Lemex - extensible adult media browser (video, comics, galleries) with JS and CloudStream plugins.
+description: Lemex - extensible media browser (video, comics, galleries) with JS and CloudStream plugins.
 publish_to: 'none'
 version: 1.0.0+1
 
