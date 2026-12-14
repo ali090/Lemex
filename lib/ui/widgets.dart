@@ -2,6 +2,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
 import '../core/engine.dart';
+import '../core/categories.dart';
 import '../core/i18n.dart';
 import '../core/models.dart';
 import '../core/state.dart';
@@ -322,32 +323,29 @@ class _BrowseGridState extends State<BrowseGrid> {
   }
 }
 
-class TypeChips extends StatelessWidget {
-  final MediaType? value;
-  final ValueChanged<MediaType?> onChanged;
-  const TypeChips({super.key, required this.value, required this.onChanged});
+/// Horizontal chips: "All" plus the given categories.
+class CategoryChips extends StatelessWidget {
+  final List<String> cats;
+  final String? value;
+  final ValueChanged<String?> onChanged;
+  const CategoryChips(
+      {super.key, required this.cats, required this.value, required this.onChanged});
 
   @override
   Widget build(BuildContext context) {
-    final opts = <MediaType?, String>{
-      null: tr('all'),
-      MediaType.video: tr('video'),
-      MediaType.comic: tr('comic'),
-      MediaType.gallery: tr('gallery'),
-    };
     return SizedBox(
       height: 44,
       child: ListView(
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(horizontal: 14),
         children: [
-          for (final e in opts.entries)
+          for (final c in <String?>[null, ...cats])
             Padding(
               padding: const EdgeInsetsDirectional.only(end: 8),
               child: ChoiceChip(
-                label: Text(e.value),
-                selected: value == e.key,
-                onSelected: (_) => onChanged(e.key),
+                label: Text(c == null ? tr('all') : categoryLabel(c)),
+                selected: value == c,
+                onSelected: (_) => onChanged(c),
               ),
             ),
         ],

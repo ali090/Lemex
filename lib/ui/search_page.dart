@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../core/categories.dart';
 import '../core/engine.dart';
 import '../core/i18n.dart';
 import '../core/models.dart';
@@ -22,7 +23,7 @@ class _SearchPageState extends State<SearchPage> {
   final Map<String, ItemPage> _results = {};
   final Map<String, String> _errors = {};
   final Set<String> _running = {};
-  MediaType? _filter;
+  String? _cat;
   String _query = '';
   int _token = 0;
 
@@ -43,7 +44,7 @@ class _SearchPageState extends State<SearchPage> {
       _running.clear();
     });
     final queue = app.activeSources
-        .where((s) => _filter == null || s.type == _filter)
+        .where((s) => _cat == null || categoriesOf(s).contains(_cat))
         .toList();
     Future<void> worker() async {
       while (queue.isNotEmpty && token == _token) {
@@ -103,10 +104,14 @@ class _SearchPageState extends State<SearchPage> {
               ),
             ),
           ),
-          TypeChips(
-              value: _filter,
+          CategoryChips(
+              cats: categoryOrder
+                  .where((c) =>
+                      app.activeSources.any((s) => categoriesOf(s).contains(c)))
+                  .toList(),
+              value: _cat,
               onChanged: (v) {
-                setState(() => _filter = v);
+                setState(() => _cat = v);
                 if (_query.isNotEmpty) _run(_query);
               }),
           if (_running.isNotEmpty) const LinearProgressIndicator(minHeight: 2),

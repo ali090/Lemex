@@ -1,6 +1,7 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
+import '../core/categories.dart';
 import '../core/engine.dart';
 import '../core/i18n.dart';
 import '../core/models.dart';
@@ -20,7 +21,8 @@ class HomePage extends StatefulWidget {
 }
 
 class _HomePageState extends State<HomePage> {
-  MediaType? _filter;
+  String? _cat;
+  String? _srcId;
 
   @override
   Widget build(BuildContext context) {
@@ -29,9 +31,18 @@ class _HomePageState extends State<HomePage> {
     return ListenableBuilder(
       listenable: app,
       builder: (context, _) {
-        final list = app.activeSources
-            .where((s) => _filter == null || s.type == _filter)
+        final active = app.activeSources;
+        final present = categoryOrder
+            .where((c) => active.any((s) => categoriesOf(s).contains(c)))
             .toList();
+        final cat = present.contains(_cat) ? _cat : null;
+        final list = active
+            .where((s) => cat == null || categoriesOf(s).contains(cat))
+            .toList();
+        SourceInfo? chosen;
+        for (final s in list) {
+          if (s.id == _srcId) chosen = s;
+        }
         final recent = app.recent.take(12).toList();
         return SafeArea(
           bottom: false,
@@ -74,10 +85,49 @@ class _HomePageState extends State<HomePage> {
                 ),
               ),
               const SliverToBoxAdapter(child: SizedBox(height: 12)),
-              SliverToBoxAdapter(
-                  child: TypeChips(
-                      value: _filter, onChanged: (v) => setState(() => _filter = v))),
-              if (recent.isNotEmpty && _filter == null) ...[
+              if (present.isNotEmpty)
+                SliverToBoxAdapter(
+                  child: CategoryChips(
+                    cats: present,
+                    value: cat,
+                    onChanged: (v) => setState(() {
+                      _cat = v;
+                      _srcId = null;
+                    }),
+                  ),
+                ),
+              if (list.length > 1)
+                SliverToBoxAdapter(
+                  child: SizedBox(
+                    height: 50,
+                    child: ListView(
+                      scrollDirection: Axis.horizontal,
+                      padding: const EdgeInsets.symmetric(horizontal: 14),
+                      children: [
+                        Padding(
+                          padding: const EdgeInsetsDirectional.only(end: 8),
+                          child: ChoiceChip(
+                            avatar: const Icon(Icons.apps, size: 18),
+                            label: Text(tr('all')),
+                            selected: chosen == null,
+                            onSelected: (_) => setState(() => _srcId = null),
+                          ),
+                        ),
+                        for (final s in list)
+                          Padding(
+                            padding: const EdgeInsetsDirectional.only(end: 8),
+                            child: ChoiceChip(
+                              avatar: SourceAvatar(source: s, size: 22),
+                              label: Text(s.name),
+                              selected: chosen?.id == s.id,
+                              onSelected: (_) => setState(() => _srcId = s.id),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+              if (recent.isNotEmpty && cat == null && chosen == null) ...[
                 SliverToBoxAdapter(child: SectionHeader(title: tr('continue'))),
                 SliverToBoxAdapter(
                   child: SizedBox(
@@ -111,6 +161,10 @@ class _HomePageState extends State<HomePage> {
                         child: Text(tr('openSources'))),
                   ),
                 )
+              else if (chosen != null)
+                SliverToBoxAdapter(
+                    child: SourceSections(
+                        key: ValueKey('sec-${chosen.id}'), source: chosen))
               else
                 SliverList.builder(
                   itemCount: list.length,
@@ -165,7 +219,10 @@ class SourceAvatar extends StatelessWidget {
 /// One horizontal row on the home page for a single installed source.
 class SourceRow extends StatefulWidget {
   final SourceInfo source;
-  const SourceRow({super.key, required this.source});
+
+  /// When null the source's first section is shown.
+  final SectionDef? section;
+  const SourceRow({super.key, required this.source, this.section});
 
   @override
   State<SourceRow> createState() => _SourceRowState();
@@ -174,8 +231,12 @@ class SourceRow extends StatefulWidget {
 class _SourceRowState extends State<SourceRow> {
   late Future<ItemPage> _f;
 
+  String get _cacheKey =>
+      widget.section == null ? widget.source.id : '${widget.source.id}|${widget.section!.id}';
+
   Future<ItemPage> _load() async {
     final api = SourceApi(widget.source);
+    if (widget.section != null) return api.section(widget.section!.id, 1);
     final secs = await api.sections();
     if (secs.isEmpty) return const ItemPage([], false);
     return api.section(secs.first.id, 1);
@@ -184,12 +245,12 @@ class _SourceRowState extends State<SourceRow> {
   @override
   void initState() {
     super.initState();
-    _f = app.homeCache.putIfAbsent(widget.source.id, _load);
+    _f = app.homeCache.putIfAbsent(_cacheKey, _load);
   }
 
   void _retry() {
-    app.homeCache.remove(widget.source.id);
-    setState(() => _f = app.homeCache.putIfAbsent(widget.source.id, _load));
+    app.homeCache.remove(_cacheKey);
+    setState(() => _f = app.homeCache.putIfAbsent(_cacheKey, _load));
   }
 
   @override
@@ -199,10 +260,13 @@ class _SourceRowState extends State<SourceRow> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         SectionHeader(
-          title: widget.source.name,
+          title: widget.section == null
+              ? widget.source.name
+              : widget.section!.label,
           leading: SourceAvatar(source: widget.source),
           onMore: () => Navigator.of(context).push(MaterialPageRoute(
-              builder: (_) => SourcePage(source: widget.source))),
+              builder: (_) => SourcePage(
+                  source: widget.source, initialSection: widget.section?.id))),
         ),
         SizedBox(
           height: 214,
@@ -257,6 +321,66 @@ class _SourceRowState extends State<SourceRow> {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// All sections of one source as stacked rows (shown when a source chip is selected).
+class SourceSections extends StatefulWidget {
+  final SourceInfo source;
+  const SourceSections({super.key, required this.source});
+
+  @override
+  State<SourceSections> createState() => _SourceSectionsState();
+}
+
+class _SourceSectionsState extends State<SourceSections> {
+  late Future<List<SectionDef>> _f = SourceApi(widget.source).sections();
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<List<SectionDef>>(
+      future: _f,
+      builder: (context, snap) {
+        if (snap.connectionState != ConnectionState.done) {
+          return const Padding(
+            padding: EdgeInsets.all(32),
+            child: Center(child: CircularProgressIndicator()),
+          );
+        }
+        if (snap.hasError) {
+          return Padding(
+            padding: const EdgeInsets.all(16),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(Engine.msg(snap.error!),
+                      style: TextStyle(color: Theme.of(context).colorScheme.error)),
+                ),
+                TextButton(
+                  onPressed: () => setState(
+                      () => _f = SourceApi(widget.source).sections()),
+                  child: Text(tr('retry')),
+                ),
+              ],
+            ),
+          );
+        }
+        final secs = snap.data!.take(8).toList();
+        if (secs.isEmpty) {
+          return Padding(
+              padding: const EdgeInsets.all(24), child: Text(tr('noResults')));
+        }
+        return Column(
+          children: [
+            for (final sec in secs)
+              SourceRow(
+                  key: ValueKey('${widget.source.id}|${sec.id}'),
+                  source: widget.source,
+                  section: sec),
+          ],
+        );
+      },
     );
   }
 }

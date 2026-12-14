@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 
+import 'categories.dart';
 import 'models.dart';
 
 /// One installable source listed by a repository.
@@ -20,6 +21,7 @@ class RepoEntry {
   final MediaType type;
   final bool adult;
   final String repo;
+  final List<String> cats;
   const RepoEntry({
     required this.id,
     required this.name,
@@ -31,6 +33,7 @@ class RepoEntry {
     this.lang,
     this.type = MediaType.video,
     this.adult = false,
+    this.cats = const [],
   });
 }
 
@@ -75,6 +78,7 @@ Future<List<RepoEntry>> fetchRepo(String url) async {
         icon: m['iconUrl'] == null ? null : '${m['iconUrl']}',
         lang: m['language'] == null ? null : '${m['language']}',
         type: _csType((m['tvTypes'] as List?) ?? const []),
+        cats: categoriesFromTypes((m['tvTypes'] as List?) ?? const []).toList(),
         repo: url,
       ));
     }
@@ -97,6 +101,8 @@ Future<List<RepoEntry>> fetchRepo(String url) async {
         lang: m['lang'] == null ? null : '${m['lang']}',
         type: typeFrom(m['type']),
         adult: m['adult'] == true,
+        cats: categoriesFromTypes(
+                (m['categories'] as List?) ?? const []).toList(),
         repo: url,
       ));
     }
@@ -129,5 +135,6 @@ Future<SourceInfo> downloadSource(RepoEntry e) async {
     type: e.type,
     adult: e.adult,
     lang: e.lang,
+    cats: e.cats,
   );
 }

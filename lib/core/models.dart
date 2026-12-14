@@ -173,6 +173,9 @@ class SourceInfo {
   final String? lang;
   bool enabled;
 
+  /// Category ids (movies, series, anime ...); see categories.dart.
+  List<String> cats;
+
   SourceInfo({
     required this.id,
     required this.name,
@@ -184,6 +187,7 @@ class SourceInfo {
     this.adult = false,
     this.lang,
     this.enabled = true,
+    this.cats = const [],
   });
 
   factory SourceInfo.fromJson(Map j) => SourceInfo(
@@ -197,6 +201,9 @@ class SourceInfo {
         adult: j['adult'] == true,
         lang: _s(j['lang']),
         enabled: j['enabled'] != false,
+        cats: (j['cats'] is List)
+            ? (j['cats'] as List).map((e) => '$e').toList()
+            : <String>[],
       );
 
   Map<String, dynamic> toJson() => {
@@ -210,6 +217,7 @@ class SourceInfo {
         'adult': adult,
         'lang': lang,
         'enabled': enabled,
+        'cats': cats,
       };
 }
 

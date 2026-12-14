@@ -1,6 +1,15 @@
 import 'state.dart';
 
 const _ar = <String, String>{
+  'cat_movies': 'أفلام',
+  'cat_series': 'مسلسلات',
+  'cat_anime': 'أنمي',
+  'cat_cartoon': 'كرتون',
+  'cat_live': 'بث مباشر',
+  'cat_docs': 'وثائقي',
+  'cat_comics': 'مانغا وقصص',
+  'cat_gallery': 'صور',
+  'cat_other': 'أخرى',
   'tagline': 'كل ما تحب في مكان واحد',
   'welcomeTitle': 'مرحباً بك في Lemex',
   'welcomeBody': 'أنشئ حساباً محلياً. المفضلة وسجل المتابعة يُحفظان على جهازك فقط، ويمكنك أخذ نسخة احتياطية واستعادتها في أي وقت.',
@@ -101,6 +110,15 @@ const _ar = <String, String>{
 };
 
 const _en = <String, String>{
+  'cat_movies': 'Movies',
+  'cat_series': 'Series',
+  'cat_anime': 'Anime',
+  'cat_cartoon': 'Cartoons',
+  'cat_live': 'Live TV',
+  'cat_docs': 'Documentary',
+  'cat_comics': 'Comics',
+  'cat_gallery': 'Gallery',
+  'cat_other': 'Other',
   'tagline': 'Everything you love, in one place',
   'welcomeTitle': 'Welcome to Lemex',
   'welcomeBody': 'Create a local profile. Favorites and watch history stay on this device only, and you can back them up and restore them any time.',

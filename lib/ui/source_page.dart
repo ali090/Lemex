@@ -11,7 +11,9 @@ import 'widgets.dart';
 class SourcePage extends StatefulWidget {
   final SourceInfo source;
   final String? initialQuery;
-  const SourcePage({super.key, required this.source, this.initialQuery});
+  final String? initialSection;
+  const SourcePage(
+      {super.key, required this.source, this.initialQuery, this.initialSection});
 
   @override
   State<SourcePage> createState() => _SourcePageState();
@@ -45,7 +47,11 @@ class _SourcePageState extends State<SourcePage> {
       if (!mounted) return;
       setState(() {
         _sections = s;
-        _section = s.isEmpty ? null : s.first.id;
+        _section = s.isEmpty
+            ? null
+            : (s.any((x) => x.id == widget.initialSection)
+                ? widget.initialSection
+                : s.first.id);
         _sectionsError = null;
       });
     } catch (e) {

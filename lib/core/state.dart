@@ -412,6 +412,21 @@ class AppState extends ChangeNotifier {
       }
     }));
     catalog = all;
+    // Sources installed before categories existed get theirs from the catalog.
+    var changed = false;
+    for (final src in sources) {
+      if (src.cats.isNotEmpty) continue;
+      for (final e in all) {
+        if (e.id == src.id && e.cats.isNotEmpty) {
+          src.cats = e.cats;
+          changed = true;
+          break;
+        }
+      }
+    }
+    if (changed) {
+      await _put('sources', sources.map((e) => e.toJson()).toList());
+    }
     catalogLoading = false;
     notifyListeners();
   }
