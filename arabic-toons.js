@@ -308,6 +308,28 @@ Lemex.source({
     } else if (chapters.length > 1) {
       chapters.reverse(); // sites usually list the newest first
     }
+    if (!chapters.length && CFG.isSeasonUrl) {
+      // Series page that lists seasons: collect the episodes of each season page.
+      const seasons = [];
+      for (const a of Lemex.html.select(html, 'a[href]')) {
+        const u = abs(a.attrs.href);
+        if (u && sameSite(u) && u !== id && CFG.isSeasonUrl(u) && seasons.indexOf(u) < 0) seasons.push(u);
+      }
+      for (const su of seasons.slice(0, 8)) {
+        try {
+          const sh = await getHtml(su);
+          const stitle = clean((Lemex.html.first(sh, 'h1') || {}).text || '');
+          for (const a of Lemex.html.select(sh, 'a[href]')) {
+            const u = abs(a.attrs.href);
+            if (!u || !sameSite(u) || seen.has(u) || !CFG.isEpisodeUrl(u)) continue;
+            seen.add(u);
+            const t = clean(a.attrs.title || a.text) || decodeSafe(u.split('/').filter(Boolean).pop());
+            chapters.push({ id: u, title: seasons.length > 1 && stitle ? stitle + ' - ' + t : t, n: null });
+          }
+        } catch (e) { /* skip a failing season */ }
+      }
+      chapters.reverse();
+    }
     if (!chapters.length) {
       // Series page that lists seasons / sub-pages as cards instead of episode links.
       for (const it of parseList(html, 1).items) {
