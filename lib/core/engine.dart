@@ -27,6 +27,13 @@ class Engine {
     }
   }
 
+  /// Marks what the app is doing right now (null = idle) so a silent crash can be traced.
+  static Future<void> crumb(String? text) async {
+    try {
+      await _ch.invokeMethod('crumb', {'text': text});
+    } catch (_) {}
+  }
+
   static Future<void> load(String id, String kind, String path) async {
     await _ch.invokeMethod('load', {'id': id, 'kind': kind, 'path': path});
   }

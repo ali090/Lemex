@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 
+import '../core/engine.dart';
 import '../core/i18n.dart';
 import '../core/models.dart';
 import '../core/state.dart';
@@ -110,6 +111,7 @@ class _PlayerViewState extends State<PlayerView> {
     final s = widget.payload.streams[i];
     _sel = i;
     _done = false;
+    Engine.crumb('player open ${s.url.length > 160 ? s.url.substring(0, 160) : s.url}');
     await _player.open(
       Media(
         s.url,
@@ -131,6 +133,7 @@ class _PlayerViewState extends State<PlayerView> {
 
   @override
   void dispose() {
+    Engine.crumb(null);
     _hideTimer?.cancel();
     _flashTimer?.cancel();
     final ms = _player.state.position.inMilliseconds;

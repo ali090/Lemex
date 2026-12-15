@@ -29,6 +29,15 @@ class MainActivity : FlutterActivity() {
             prevHandler?.uncaughtException(t, e)
         }
 
+        // In-flight marker: if the process dies mid-operation, the next launch reports what was running.
+        val inflight = java.io.File(applicationContext.filesDir, "inflight.txt")
+        fun mark(t: String?) {
+            try {
+                if (t == null) inflight.delete() else inflight.writeText("$t\n@${System.currentTimeMillis()}")
+            } catch (_: Throwable) {
+            }
+        }
+
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "lemex/engine")
             .setMethodCallHandler { call, result ->
                 scope.launch {
@@ -40,30 +49,48 @@ class MainActivity : FlutterActivity() {
                                     val t = crashFile.readText()
                                     crashFile.delete()
                                     t
-                                } else exitInfo()
+                                } else {
+                                    val info = exitInfo()
+                                    val f = if (inflight.exists()) inflight.readText() else null
+                                    inflight.delete()
+                                    if (info == null && f == null) null
+                                    else (info ?: "Previous run ended abnormally") +
+                                        (if (f != null) "\nWas running: $f" else "")
+                                }
+                            }
+                            "crumb" -> {
+                                mark(call.argument<String>("text"))
+                                true
                             }
                             "load" -> {
+                                mark("load ${call.argument<String>("id")} (${call.argument<String>("kind")})")
                                 host.load(
                                     call.argument<String>("id")!!,
                                     call.argument<String>("kind")!!,
                                     call.argument<String>("path")!!,
                                 )
+                                mark(null)
                                 true
                             }
                             "unload" -> {
                                 host.unload(call.argument<String>("id")!!)
                                 true
                             }
-                            "call" -> host.call(
-                                call.argument<String>("id")!!,
-                                call.argument<String>("method")!!,
-                                call.argument<String>("args") ?: "{}",
-                            )
+                            "call" -> {
+                                mark("call ${call.argument<String>("id")} ${call.argument<String>("method")} ${(call.argument<String>("args") ?: "").take(200)}")
+                                val r = host.call(
+                                    call.argument<String>("id")!!,
+                                    call.argument<String>("method")!!,
+                                    call.argument<String>("args") ?: "{}",
+                                )
+                                mark(null)
+                                r
+                            }
                             else -> null
                         }
                         withContext(Dispatchers.Main) {
                             if (call.method == "info" || call.method == "lastCrash" || call.method == "load" ||
-                                call.method == "unload" || call.method == "call"
+                                call.method == "unload" || call.method == "call" || call.method == "crumb"
                             ) {
                                 result.success(out)
                             } else {
@@ -71,6 +98,7 @@ class MainActivity : FlutterActivity() {
                             }
                         }
                     } catch (e: Throwable) {
+                        mark(null)
                         val msg = (e.message ?: e.javaClass.simpleName)
                         withContext(Dispatchers.Main) {
                             result.error("engine", msg, null)
