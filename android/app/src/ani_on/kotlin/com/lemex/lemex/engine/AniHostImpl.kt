@@ -48,6 +48,12 @@ object AniHostImpl : AniHost {
                 fullType<Json>(),
                 Json { ignoreUnknownKeys = true; isLenient = true },
             )
+            val prev = Thread.getDefaultUncaughtExceptionHandler()
+            Thread.setDefaultUncaughtExceptionHandler { t, e ->
+                // Extension code running on worker threads must not take the whole app down.
+                if (t.name == "main" || t.name.startsWith("io.flutter")) prev?.uncaughtException(t, e)
+                else android.util.Log.e("Lemex", "Uncaught in ${t.name}", e)
+            }
             ready = true
         }
     }
@@ -117,6 +123,16 @@ object AniHostImpl : AniHost {
             }
         }
 
+    private fun enc(u: String): String {
+        if (u.all { it.code in 0x21..0x7e }) return u
+        val sb = StringBuilder()
+        for (ch in u) {
+            if (ch.code in 0x21..0x7e) sb.append(ch)
+            else for (b in ch.toString().toByteArray(Charsets.UTF_8)) sb.append('%').append("%02X".format(b.toInt() and 0xff))
+        }
+        return sb.toString()
+    }
+
     private fun sections(s: AnimeCatalogueSource): String {
         val a = JSONArray()
         a.put(JSONObject().put("id", "popular").put("label", "Popular"))
@@ -129,7 +145,7 @@ object AniHostImpl : AniHost {
         for (a in p.animes) {
             items.put(
                 JSONObject()
-                    .put("id", a.url)
+                    .put("id", enc(a.url))
                     .put("title", a.title)
                     .put("cover", a.thumbnail_url)
                     .put("type", "video"),
@@ -143,7 +159,7 @@ object AniHostImpl : AniHost {
         val upd = s.getAnimeEpisodeUpdate(a, emptyList(), true, true)
         val d = upd.anime
         val ch = JSONArray()
-        for (e in upd.episodes) ch.put(JSONObject().put("id", e.url).put("title", e.name))
+        for (e in upd.episodes) ch.put(JSONObject().put("id", enc(e.url)).put("title", e.name))
         val tags = JSONArray()
         d.getGenres()?.forEach { tags.put(it) }
         return JSONObject()
@@ -160,15 +176,18 @@ object AniHostImpl : AniHost {
     private suspend fun media(s: AnimeCatalogueSource, url: String): String {
         val ep = SEpisode.create().apply { this.url = url }
         var vids: List<Video> = emptyList()
+        val errs = ArrayList<String>()
+        var hosterCount = 0
         try {
             val out = ArrayList<Video>()
             for (h in s.getHosterList(ep)) {
+                hosterCount++
                 try {
                     out.addAll(s.getVideoList(h))
                 } catch (e: UnsupportedOperationException) {
                     throw e
                 } catch (e: Exception) {
-                    // one broken host must not hide the others
+                    errs.add("${h.hosterName}: ${e.javaClass.simpleName} ${e.message}".take(160))
                 }
             }
             vids = out
@@ -176,7 +195,9 @@ object AniHostImpl : AniHost {
             if (s is AnimeHttpSource) vids = s.getVideoList(ep) else throw e
         }
         if (vids.isEmpty() && s is AnimeHttpSource) {
-            vids = try { s.getVideoList(ep) } catch (_: Exception) { emptyList() }
+            vids = try { s.getVideoList(ep) } catch (e: Exception) {
+                errs.add("legacy: ${e.javaClass.simpleName} ${e.message}".take(160)); emptyList()
+            }
         }
         val streams = JSONArray()
         val subs = JSONArray()
@@ -194,7 +215,7 @@ object AniHostImpl : AniHost {
             streams.put(JSONObject().put("url", u).put("label", label).put("headers", h))
             for (t in v.subtitleTracks) subs.put(JSONObject().put("url", t.url).put("lang", t.lang))
         }
-        if (streams.length() == 0) error("The extension returned no playable video")
+        if (streams.length() == 0) error("No playable video (hosters=$hosterCount, videos=${vids.size}) ${errs.joinToString(" | ")}")
         return JSONObject().put("kind", "video").put("streams", streams).put("subtitles", subs).toString()
     }
 }

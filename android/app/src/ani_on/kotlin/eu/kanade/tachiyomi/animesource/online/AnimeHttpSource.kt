@@ -215,10 +215,20 @@ abstract class AnimeHttpSource : AnimeCatalogueSource {
             var out = uri.path
             if (uri.query != null) out += "?" + uri.query
             if (uri.fragment != null) out += "#" + uri.fragment
-            out
+            encodeNonAscii(out)
         } catch (e: Exception) {
             orig
         }
+    }
+
+    private fun encodeNonAscii(v: String): String {
+        if (v.all { it.code in 0x21..0x7e }) return v
+        val sb = StringBuilder()
+        for (ch in v) {
+            if (ch.code in 0x21..0x7e) sb.append(ch)
+            else for (b in ch.toString().toByteArray(Charsets.UTF_8)) sb.append('%').append("%02X".format(b.toInt() and 0xff))
+        }
+        return sb.toString()
     }
 
     open fun getAnimeUrl(anime: SAnime): String = animeDetailsRequest(anime).url.toString()

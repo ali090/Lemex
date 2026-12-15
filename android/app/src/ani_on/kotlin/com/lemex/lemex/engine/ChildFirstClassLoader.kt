@@ -4,6 +4,7 @@ import dalvik.system.PathClassLoader
 
 /** Extension classes first; the shared API (kotlin, okhttp, host compat classes ...) from the app. */
 class ChildFirstClassLoader(dex: String, parent: ClassLoader) : PathClassLoader(dex, null, parent) {
+    private val locks = java.util.concurrent.ConcurrentHashMap<String, Any>()
     private val parentFirst = listOf(
         "java.", "javax.", "android.", "androidx.", "dalvik.", "kotlin.", "kotlinx.", "okhttp3.",
         "okio.", "org.jsoup.", "uy.kohesive.", "rx.", "org.json.", "org.w3c.", "org.xml.",
@@ -12,7 +13,7 @@ class ChildFirstClassLoader(dex: String, parent: ClassLoader) : PathClassLoader(
     )
 
     override fun loadClass(name: String, resolve: Boolean): Class<*> {
-        synchronized(this) {
+        synchronized(locks.computeIfAbsent(name) { Any() }) {
             var c = findLoadedClass(name)
             if (c == null) {
                 if (parentFirst.any { name.startsWith(it) }) {
