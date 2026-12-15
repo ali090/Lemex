@@ -38,6 +38,21 @@ class MainActivity : FlutterActivity() {
             }
         }
 
+        // Diagnostic: CloudStream plugins (e.g. Anime4up) call android.webkit.CookieManager when a site
+        // answers 403. Touch it once on the main thread; if that kills the process the marker tells us.
+        val prevMark = if (inflight.exists()) inflight.readText() else ""
+        if (!prevMark.contains("webview init")) {
+            mark("webview init (CookieManager.getInstance)")
+            android.os.Handler(android.os.Looper.getMainLooper()).post {
+                try {
+                    android.webkit.CookieManager.getInstance()
+                } catch (e: Throwable) {
+                    android.util.Log.e("Lemex", "WebView unavailable", e)
+                }
+                mark(null)
+            }
+        }
+
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "lemex/engine")
             .setMethodCallHandler { call, result ->
                 scope.launch {
