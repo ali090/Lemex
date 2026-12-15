@@ -62,11 +62,6 @@ M=android/app/src/main/AndroidManifest.xml
 if ! grep -q "android.permission.INTERNET" "$M"; then
   sed -i '0,/<manifest[^>]*>/s//&\n    <uses-permission android:name="android.permission.INTERNET"\/>/' "$M"
 fi
-for PERM in REQUEST_INSTALL_PACKAGES QUERY_ALL_PACKAGES; do
-  if ! grep -q "android.permission.$PERM" "$M"; then
-    sed -i "0,/<manifest[^>]*>/s//&\\n    <uses-permission android:name=\"android.permission.$PERM\"\/>/" "$M"
-  fi
-done
 if ! grep -q "usesCleartextTraffic" "$M"; then
   sed -i 's/<application/<application android:usesCleartextTraffic="true"/' "$M"
 fi

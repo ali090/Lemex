@@ -15,13 +15,6 @@ interface CsHost {
     suspend fun call(id: String, method: String, args: JSONObject): String
 }
 
-interface AniHost {
-    val available: Boolean
-    suspend fun load(ctx: Context, id: String, path: String)
-    fun unload(id: String)
-    suspend fun call(id: String, method: String, args: JSONObject): String
-}
-
 /**
  * Keeps track of loaded sources and routes calls to the right runtime:
  *  - kind "js"  -> QuickJS (JsRuntime)
@@ -42,7 +35,6 @@ class EngineHost(private val ctx: Context) {
     fun info(): Map<String, Any> = mapOf(
         "js" to true,
         "cloudstream" to CsHostImpl.available,
-        "aniyomi" to AniHostImpl.available,
     )
 
     suspend fun load(id: String, kind: String, path: String) {
@@ -55,10 +47,6 @@ class EngineHost(private val ctx: Context) {
                 CsHostImpl.load(ctx, id, path)
                 kinds[id] = kind
             }
-            "apk" -> {
-                AniHostImpl.load(ctx, id, path)
-                kinds[id] = kind
-            }
             else -> error("Unknown source kind: $kind")
         }
     }
@@ -67,14 +55,12 @@ class EngineHost(private val ctx: Context) {
         jsCode.remove(id)
         kinds.remove(id)
         CsHostImpl.unload(id)
-        AniHostImpl.unload(id)
     }
 
     suspend fun call(id: String, method: String, argsJson: String): String {
         return when (kinds[id]) {
             "js" -> js.call(jsCode[id]!!, method, argsJson)
             "cs3" -> CsHostImpl.call(id, method, JSONObject(argsJson))
-            "apk" -> AniHostImpl.call(id, method, JSONObject(argsJson))
             else -> error("Source is not loaded: $id")
         }
     }

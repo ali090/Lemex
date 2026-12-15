@@ -14,7 +14,6 @@ import 'repo.dart';
 const defaultRepos = <String>[
   'https://raw.githubusercontent.com/Abodabodd/re-3arabi/refs/heads/builds/plugins.json',
   'https://raw.githubusercontent.com/ali090/Lemex/builds/sources.json',
-  'https://raw.githubusercontent.com/yuzono/anime-repo/repo/index.min.json',
 ];
 
 final AppState app = AppState();

@@ -56,7 +56,6 @@ MediaType _csType(List types) {
 /// Reads a repository index. Supported formats:
 ///  * CloudStream plugins.json  (a JSON array of plugin objects with .cs3 urls)
 ///  * CloudStream repo.json     ({"pluginLists": [urls]})
-///  * Aniyomi anime index.min.json (extension APKs)
 ///  * Lemex sources.json        ({"sources": [ ... ]})
 Future<List<RepoEntry>> fetchRepo(String url) async {
   final res = await http
@@ -65,27 +64,7 @@ Future<List<RepoEntry>> fetchRepo(String url) async {
   if (res.statusCode != 200) throw 'HTTP ${res.statusCode}';
   final j = jsonDecode(utf8.decode(res.bodyBytes));
   final out = <RepoEntry>[];
-  if (j is List && j.isNotEmpty && j.first is Map && (j.first as Map)['apk'] != null) {
-    // Aniyomi extension index (index.min.json); the apks live in apk/ next to it.
-    final baseDir = url.substring(0, url.lastIndexOf('/') + 1);
-    for (final m in j) {
-      if (m is! Map || m['apk'] == null) continue;
-      final lang = '${m['lang'] ?? ''}';
-      final name = '${m['name'] ?? m['pkg']}'.replaceFirst(RegExp(r'^Aniyomi:\s*'), '');
-      out.add(RepoEntry(
-        id: 'ani:${m['pkg']}',
-        name: name,
-        kind: 'apk',
-        url: _abs(baseDir, 'apk/${m['apk']}'),
-        version: '${m['version'] ?? m['code'] ?? 1}',
-        lang: lang.isEmpty ? null : lang,
-        type: MediaType.video,
-        adult: (m['nsfw'] ?? 0) == 1 || m['nsfw'] == true,
-        cats: const ['anime'],
-        repo: url,
-      ));
-    }
-  } else if (j is List) {
+  if (j is List) {
     for (final m in j) {
       if (m is! Map || m['url'] == null) continue;
       if (m['status'] == 0) continue; // marked as down by its author
@@ -139,7 +118,7 @@ Future<SourceInfo> downloadSource(RepoEntry e) async {
   final dir = Directory('${base.path}/sources');
   await dir.create(recursive: true);
   final safe = e.id.replaceAll(RegExp(r'[^A-Za-z0-9_.-]'), '_');
-  final file = File('${dir.path}/$safe.${e.kind == 'cs3' ? 'cs3' : (e.kind == 'apk' ? 'apk' : 'js')}');
+  final file = File('${dir.path}/$safe.${e.kind == 'cs3' ? 'cs3' : 'js'}');
   final res = await http
       .get(Uri.parse(e.url), headers: {'User-Agent': 'Lemex'})
       .timeout(const Duration(seconds: 90));
