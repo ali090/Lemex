@@ -12,7 +12,7 @@ class ChildFirstClassLoader(dex: String, parent: ClassLoader) : PathClassLoader(
     )
 
     override fun loadClass(name: String, resolve: Boolean): Class<*> {
-        synchronized(getClassLoadingLock(name)) {
+        synchronized(this) {
             var c = findLoadedClass(name)
             if (c == null) {
                 if (parentFirst.any { name.startsWith(it) }) {

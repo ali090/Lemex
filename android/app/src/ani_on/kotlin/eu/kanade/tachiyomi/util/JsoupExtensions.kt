@@ -5,4 +5,4 @@ import org.jsoup.Jsoup
 import org.jsoup.nodes.Document
 
 fun Response.asJsoup(html: String? = null): Document =
-    Jsoup.parse(html ?: body.string(), request.url.toString())
+    Jsoup.parse(html ?: (body?.string() ?: ""), request.url.toString())

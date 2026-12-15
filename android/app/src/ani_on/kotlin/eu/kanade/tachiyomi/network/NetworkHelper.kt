@@ -2,19 +2,38 @@ package eu.kanade.tachiyomi.network
 
 import android.content.Context
 import okhttp3.Cache
-import okhttp3.JavaNetCookieJar
+import okhttp3.Cookie
+import okhttp3.CookieJar
+import okhttp3.HttpUrl
 import okhttp3.OkHttpClient
 import java.io.File
-import java.net.CookieManager
-import java.net.CookiePolicy
 import java.util.concurrent.TimeUnit
 
 class NetworkHelper(context: Context) {
 
-    private val cookieManager = CookieManager().apply { setCookiePolicy(CookiePolicy.ACCEPT_ALL) }
+    private class MemoryCookieJar : CookieJar {
+        private val store = HashMap<String, MutableList<Cookie>>()
+
+        @Synchronized
+        override fun saveFromResponse(url: HttpUrl, cookies: List<Cookie>) {
+            val list = store.getOrPut(url.host) { ArrayList() }
+            for (c in cookies) {
+                list.removeAll { it.name == c.name && it.path == c.path }
+                list.add(c)
+            }
+        }
+
+        @Synchronized
+        override fun loadForRequest(url: HttpUrl): List<Cookie> {
+            val now = System.currentTimeMillis()
+            val list = store[url.host] ?: return emptyList()
+            list.removeAll { it.expiresAt < now }
+            return list.filter { it.matches(url) }
+        }
+    }
 
     val client: OkHttpClient = OkHttpClient.Builder()
-        .cookieJar(JavaNetCookieJar(cookieManager))
+        .cookieJar(MemoryCookieJar())
         .connectTimeout(30, TimeUnit.SECONDS)
         .readTimeout(30, TimeUnit.SECONDS)
         .callTimeout(2, TimeUnit.MINUTES)
