@@ -18,6 +18,15 @@ class Engine {
     return r ?? const {};
   }
 
+  /// Stack trace of the previous crash (if any); cleared once read.
+  static Future<String?> lastCrash() async {
+    try {
+      return await _ch.invokeMethod<String>('lastCrash');
+    } catch (_) {
+      return null;
+    }
+  }
+
   static Future<void> load(String id, String kind, String path) async {
     await _ch.invokeMethod('load', {'id': id, 'kind': kind, 'path': path});
   }

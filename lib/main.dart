@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:media_kit/media_kit.dart';
 
+import 'core/engine.dart';
 import 'core/state.dart';
 import 'core/theme.dart';
 import 'ui/accounts.dart';
@@ -53,6 +55,34 @@ class Root extends StatefulWidget {
 
 class _RootState extends State<Root> {
   bool _splash = true;
+
+  @override
+  void initState() {
+    super.initState();
+    Future.delayed(const Duration(seconds: 3), _showCrash);
+  }
+
+  Future<void> _showCrash() async {
+    final c = await Engine.lastCrash();
+    if (c == null || c.isEmpty || !mounted) return;
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Crash report'),
+        content: SingleChildScrollView(
+          child: SelectableText(c, style: const TextStyle(fontSize: 11)),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Clipboard.setData(ClipboardData(text: c)),
+            child: const Text('Copy'),
+          ),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx), child: const Text('OK')),
+        ],
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {

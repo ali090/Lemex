@@ -18,12 +18,30 @@ class MainActivity : FlutterActivity() {
         super.configureFlutterEngine(flutterEngine)
         host = EngineHost(applicationContext)
 
+        // Save the stack trace of any crash so the app can show it on the next launch.
+        val crashFile = java.io.File(applicationContext.filesDir, "last_crash.txt")
+        val prevHandler = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { t, e ->
+            try {
+                crashFile.writeText("thread=${t.name}\n" + android.util.Log.getStackTraceString(e).take(6000))
+            } catch (_: Throwable) {
+            }
+            prevHandler?.uncaughtException(t, e)
+        }
+
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "lemex/engine")
             .setMethodCallHandler { call, result ->
                 scope.launch {
                     try {
                         val out: Any? = when (call.method) {
                             "info" -> host.info()
+                            "lastCrash" -> {
+                                if (crashFile.exists()) {
+                                    val t = crashFile.readText()
+                                    crashFile.delete()
+                                    t
+                                } else null
+                            }
                             "load" -> {
                                 host.load(
                                     call.argument<String>("id")!!,
@@ -44,7 +62,7 @@ class MainActivity : FlutterActivity() {
                             else -> null
                         }
                         withContext(Dispatchers.Main) {
-                            if (call.method == "info" || call.method == "load" ||
+                            if (call.method == "info" || call.method == "lastCrash" || call.method == "load" ||
                                 call.method == "unload" || call.method == "call"
                             ) {
                                 result.success(out)
