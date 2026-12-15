@@ -40,7 +40,7 @@ class MainActivity : FlutterActivity() {
                                     val t = crashFile.readText()
                                     crashFile.delete()
                                     t
-                                } else null
+                                } else exitInfo()
                             }
                             "load" -> {
                                 host.load(
@@ -83,5 +83,49 @@ class MainActivity : FlutterActivity() {
     override fun onDestroy() {
         scope.coroutineContext[kotlinx.coroutines.Job]?.cancel()
         super.onDestroy()
+    }
+
+    /** Why did the previous process die? (native crash, out-of-memory kill, ANR ...) Android 11+. */
+    private fun exitInfo(): String? {
+        if (android.os.Build.VERSION.SDK_INT < 30) return null
+        return try {
+            val am = getSystemService(ACTIVITY_SERVICE) as android.app.ActivityManager
+            val list = am.getHistoricalProcessExitReasons(packageName, 0, 5)
+            val prefs = getSharedPreferences("lemex_exit", MODE_PRIVATE)
+            val seen = prefs.getLong("seen", 0)
+            val newest = list.maxOfOrNull { it.timestamp } ?: return null
+            prefs.edit().putLong("seen", newest).apply()
+            val i = list.filter { it.timestamp > seen }.maxByOrNull { it.timestamp } ?: return null
+            val name = when (i.reason) {
+                android.app.ApplicationExitInfo.REASON_CRASH -> "CRASH (java)"
+                android.app.ApplicationExitInfo.REASON_CRASH_NATIVE -> "CRASH_NATIVE"
+                android.app.ApplicationExitInfo.REASON_ANR -> "ANR (app froze)"
+                android.app.ApplicationExitInfo.REASON_LOW_MEMORY -> "LOW_MEMORY (killed: out of RAM)"
+                android.app.ApplicationExitInfo.REASON_SIGNALED -> "SIGNALED (killed by signal ${i.status}; 9 = out of RAM or force stop)"
+                android.app.ApplicationExitInfo.REASON_EXCESSIVE_RESOURCE_USAGE -> "EXCESSIVE_RESOURCE_USAGE"
+                android.app.ApplicationExitInfo.REASON_INITIALIZATION_FAILURE -> "INITIALIZATION_FAILURE"
+                android.app.ApplicationExitInfo.REASON_UNKNOWN -> "UNKNOWN"
+                else -> return null
+            }
+            var trace = ""
+            if (i.reason == android.app.ApplicationExitInfo.REASON_CRASH_NATIVE ||
+                i.reason == android.app.ApplicationExitInfo.REASON_ANR
+            ) {
+                try {
+                    i.traceInputStream?.use { st ->
+                        val b = st.readBytes()
+                        trace = String(CharArray(b.size) { k ->
+                            val c = b[k].toInt() and 0xff
+                            if (c in 32..126 || c == 10) c.toChar() else '.'
+                        }).replace(Regex("\\.{3,}"), " ").take(4500)
+                    }
+                } catch (_: Throwable) {
+                }
+            }
+            "Previous run ended: $name\nstatus=${i.status} importance=${i.importance} " +
+                "pss=${i.pss / 1024}MB rss=${i.rss / 1024}MB\n${i.description ?: ""}\n$trace"
+        } catch (e: Throwable) {
+            null
+        }
     }
 }
