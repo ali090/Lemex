@@ -133,13 +133,13 @@ class _ExtensionsPageState extends State<ExtensionsPage> {
                   scrollDirection: Axis.horizontal,
                   padding: const EdgeInsets.symmetric(horizontal: 14),
                   children: [
-                    for (final k in const ['all', 'js', 'cs3'])
+                    for (final k in const ['all', 'js', 'cs3', 'apk'])
                       Padding(
                         padding: const EdgeInsetsDirectional.only(end: 8),
                         child: ChoiceChip(
                           label: Text(k == 'all'
                               ? tr('all')
-                              : (k == 'js' ? 'JS' : 'CloudStream')),
+                              : (k == 'js' ? 'JS' : (k == 'apk' ? 'Aniyomi' : 'CloudStream'))),
                           selected: _kind == k,
                           onSelected: (_) => setState(() => _kind = k),
                         ),
@@ -212,7 +212,7 @@ class _ExtensionsPageState extends State<ExtensionsPage> {
       subtitle: Text(
         err != null
             ? '${tr('loadError')}: $err'
-            : 'v${s.version} · ${s.kind == 'cs3' ? 'CloudStream' : 'JS'}'
+            : 'v${s.version} · ${_kindName(s.kind)}'
                 '${s.lang != null ? ' · ${s.lang}' : ''}',
         maxLines: 2,
         overflow: TextOverflow.ellipsis,
@@ -251,7 +251,7 @@ class _ExtensionsPageState extends State<ExtensionsPage> {
       leading: _icon(e.icon, e.name),
       title: Text(e.name, maxLines: 1, overflow: TextOverflow.ellipsis),
       subtitle: Text(
-          'v${e.version} · ${e.kind == 'cs3' ? 'CloudStream' : 'JS'}'
+          'v${e.version} · ${_kindName(e.kind)}'
           '${e.lang != null ? ' · ${e.lang}' : ''}',
           maxLines: 1,
           overflow: TextOverflow.ellipsis),
@@ -341,3 +341,6 @@ class _ReposSheetState extends State<_ReposSheet> {
     );
   }
 }
+
+String _kindName(String k) =>
+    k == 'cs3' ? 'CloudStream' : (k == 'apk' ? 'Aniyomi' : 'JS');

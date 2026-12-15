@@ -9,6 +9,9 @@ def csEnabled = (csProp != null && csProp.toString() == 'true')
 // The check below is skipped for that reason. Override the version with
 // lemex.quickjs=<version> in android/gradle.properties if needed.
 def qjsVersion = project.findProperty('lemex.quickjs') ?: '1.1.3'
+def aniProp = project.findProperty('lemex.aniyomi')
+def aniEnabled = (aniProp == null || aniProp.toString() == 'true')
+def injektDep = project.findProperty('lemex.injekt') ?: 'com.github.inorichi.injekt:injekt-core:65b0440'
 def csDep = project.findProperty('lemex.cloudstream.dep') ?:
         'com.github.recloudstream.cloudstream:library:v4.8.0'
 
@@ -19,12 +22,13 @@ android {
     sourceSets {
         main {
             java.srcDir(csEnabled ? 'src/cs_on/kotlin' : 'src/cs_off/kotlin')
+            java.srcDir(aniEnabled ? 'src/ani_on/kotlin' : 'src/ani_off/kotlin')
         }
     }
     buildTypes {
         release {
             proguardFiles file('lemex-proguard.pro')
-            if (csEnabled) {
+            if (csEnabled || aniEnabled) {
                 // CloudStream plugins are compiled against the full Kotlin stdlib, OkHttp,
                 // Jackson, etc.; shrinking (R8) would strip classes they need at runtime
                 // (e.g. "Failed resolution of: Lkotlin/text/Regex").
@@ -52,5 +56,12 @@ dependencies {
     implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1'
     if (csEnabled) {
         implementation csDep
+    }
+    if (aniEnabled) {
+        // Runtime API that Aniyomi extensions are linked against.
+        implementation injektDep
+        implementation 'io.reactivex:rxjava:1.3.8'
+        implementation 'org.jetbrains.kotlinx:kotlinx-serialization-json:1.6.3'
+        implementation 'androidx.preference:preference-ktx:1.2.1'
     }
 }
