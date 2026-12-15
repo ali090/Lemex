@@ -11,7 +11,7 @@ def csEnabled = (csProp != null && csProp.toString() == 'true')
 def qjsVersion = project.findProperty('lemex.quickjs') ?: '1.1.3'
 def aniProp = project.findProperty('lemex.aniyomi')
 def aniEnabled = (aniProp == null || aniProp.toString() == 'true')
-def injektDep = project.findProperty('lemex.injekt') ?: 'com.github.inorichi.injekt:injekt-core:65b0440'
+def injektDep = project.findProperty('lemex.injekt') ?: 'uy.kohesive.injekt:injekt-core:1.16.1'
 def csDep = project.findProperty('lemex.cloudstream.dep') ?:
         'com.github.recloudstream.cloudstream:library:v4.8.0'
 
