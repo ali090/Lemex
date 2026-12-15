@@ -3,7 +3,7 @@ package com.lemex.lemex.engine
 import dalvik.system.PathClassLoader
 
 /** Extension classes first; the shared API (kotlin, okhttp, host compat classes ...) from the app. */
-class ChildFirstClassLoader(dex: String, parent: ClassLoader) : PathClassLoader(dex, null, parent) {
+class ChildFirstClassLoader(dex: String, libs: String?, parent: ClassLoader) : PathClassLoader(dex, libs, parent) {
     private val locks = java.util.concurrent.ConcurrentHashMap<String, Any>()
     private val parentFirst = listOf(
         "java.", "javax.", "android.", "androidx.", "dalvik.", "kotlin.", "kotlinx.", "okhttp3.",

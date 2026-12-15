@@ -3,6 +3,7 @@ package com.lemex.lemex.engine
 import android.app.Application
 import android.content.Context
 import android.content.pm.PackageManager
+import android.os.Build
 import eu.kanade.tachiyomi.animesource.AnimeCatalogueSource
 import eu.kanade.tachiyomi.animesource.AnimeSource
 import eu.kanade.tachiyomi.animesource.AnimeSourceFactory
@@ -61,20 +62,30 @@ object AniHostImpl : AniHost {
     override suspend fun load(ctx: Context, id: String, path: String) {
         withContext(Dispatchers.IO) {
             setup(ctx)
-            val f = File(path)
-            f.setReadOnly()
-            val pi = ctx.packageManager.getPackageArchiveInfo(path, PackageManager.GET_META_DATA)
+            val pm = ctx.packageManager
+            val archive = pm.getPackageArchiveInfo(path, PackageManager.GET_META_DATA)
                 ?: error("Not a valid APK: $path")
-            val ai = pi.applicationInfo ?: error("APK has no application info")
-            ai.sourceDir = path
-            ai.publicSourceDir = path
-            val meta = ai.metaData
-            val classes = meta?.getString("tachiyomi.animeextension.class")
-                ?: error("Not an Aniyomi anime extension (no tachiyomi.animeextension.class). pkg=${pi.packageName}")
-            val loader = ChildFirstClassLoader(path, ctx.classLoader)
+            val pkg = archive.packageName
+            fun vc(p: android.content.pm.PackageInfo): Long =
+                if (Build.VERSION.SDK_INT >= 28) p.longVersionCode else p.versionCode.toLong()
+
+            var inst: android.content.pm.PackageInfo? = try {
+                pm.getPackageInfo(pkg, PackageManager.GET_META_DATA)
+            } catch (_: PackageManager.NameNotFoundException) {
+                null
+            }
+            if (inst == null || vc(inst) != vc(archive)) {
+                // Same as Aniyomi: install the extension as a real package (Android asks to confirm).
+                ApkInstaller.install(ctx, path, pkg)
+                inst = pm.getPackageInfo(pkg, PackageManager.GET_META_DATA)
+            }
+            val ai = inst.applicationInfo ?: error("Installed package has no application info")
+            val classes = ai.metaData?.getString("tachiyomi.animeextension.class")
+                ?: error("Not an Aniyomi anime extension (no tachiyomi.animeextension.class). pkg=$pkg")
+            val loader = ChildFirstClassLoader(ai.sourceDir, ai.nativeLibraryDir, ctx.classLoader)
             val found = ArrayList<AnimeSource>()
             for (raw in classes.split(";").map { it.trim() }.filter { it.isNotEmpty() }) {
-                val name = if (raw.startsWith(".")) pi.packageName + raw else raw
+                val name = if (raw.startsWith(".")) pkg + raw else raw
                 val inst = try {
                     Class.forName(name, false, loader).getDeclaredConstructor().newInstance()
                 } catch (e: InvocationTargetException) {
