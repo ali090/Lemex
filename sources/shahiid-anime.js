@@ -26,6 +26,14 @@ const CFG = {
 // (status, page title, counts). Send that text back to fix the selectors.
 // ===================================================================
 
+if (!CFG.isEpisodeUrl) {
+  CFG.isEpisodeUrl = function (u) { return /(الحلقة|episode|[-\/]ep[-\d])/i.test(decodeSafe(u)); };
+}
+if (!CFG.searchUrl) {
+  CFG.searchUrl = function (q, p) {
+    return CFG.base + (p > 1 ? '/page/' + p : '') + '/?s=' + encodeURIComponent(q);
+  };
+}
 const H = { Referer: CFG.base + '/', 'Accept-Language': 'ar,en;q=0.8' };
 
 // ------------------------------------------------------------ helpers
@@ -315,7 +323,18 @@ Lemex.source({
   },
 
   async detail(id) {
-    const html = await getHtml(id);
+    let html = await getHtml(id);
+    if (CFG.isSeriesUrl && !CFG.isSeriesUrl(id) && CFG.isEpisodeUrl(id)) {
+      // An episode card was opened: go to the series page that owns it.
+      for (const a of Lemex.html.select(html, 'a[href]')) {
+        const u = abs(a.attrs.href);
+        if (u && sameSite(u) && CFG.isSeriesUrl(u)) {
+          id = u;
+          html = await getHtml(u);
+          break;
+        }
+      }
+    }
     const title = clean(meta(html, 'og:title') || (Lemex.html.first(html, 'h1') || {}).text || '')
       .replace(/\s*[|\-–—]\s*[^|\-–—]*$/, '');
     const cover = abs(meta(html, 'og:image'));
@@ -356,11 +375,14 @@ Lemex.source({
       }
       chapters.reverse();
     }
-    if (!chapters.length) {
+    if (!chapters.length && !CFG.movieFallback) {
       // Series page that lists seasons / sub-pages as cards instead of episode links.
       for (const it of parseList(html, 1).items) {
         if (it.id !== id && !seen.has(it.id)) { seen.add(it.id); chapters.push({ id: it.id, title: it.title, n: epNum(it.title + ' ' + it.id) }); }
       }
+    }
+    if (!chapters.length && CFG.movieFallback) {
+      chapters.push({ id: id, title: title || 'Play', n: null });
     }
     if (!chapters.length) {
       throw new Error('No episodes. ' + diag(html, { status: 200 }));
