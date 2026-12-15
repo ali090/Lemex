@@ -130,7 +130,7 @@ object AniHostImpl : AniHost {
             items.put(
                 JSONObject()
                     .put("id", a.url)
-                    .put("title", runCatching { a.title }.getOrDefault(""))
+                    .put("title", a.title)
                     .put("cover", a.thumbnail_url)
                     .put("type", "video"),
             )
@@ -139,20 +139,16 @@ object AniHostImpl : AniHost {
     }
 
     private suspend fun detail(s: AnimeCatalogueSource, url: String): String {
-        val a = SAnime.create().apply { this.url = url; title = "" }
-        val d = try {
-            s.getAnimeDetails(a)
-        } catch (e: Exception) {
-            a
-        }
-        val eps = s.getEpisodeList(d.also { it.url = url })
+        val a = SAnime.create().apply { this.url = url }
+        val upd = s.getAnimeEpisodeUpdate(a, emptyList(), true, true)
+        val d = upd.anime
         val ch = JSONArray()
-        for (e in eps) ch.put(JSONObject().put("id", e.url).put("title", e.name))
+        for (e in upd.episodes) ch.put(JSONObject().put("id", e.url).put("title", e.name))
         val tags = JSONArray()
         d.getGenres()?.forEach { tags.put(it) }
         return JSONObject()
             .put("id", url)
-            .put("title", runCatching { d.title }.getOrDefault(""))
+            .put("title", d.title)
             .put("cover", d.thumbnail_url)
             .put("description", d.description)
             .put("tags", tags)
@@ -162,21 +158,40 @@ object AniHostImpl : AniHost {
     }
 
     private suspend fun media(s: AnimeCatalogueSource, url: String): String {
-        val ep = SEpisode.create().apply { this.url = url; name = "" }
-        val vids: List<Video> = s.getVideoList(ep)
+        val ep = SEpisode.create().apply { this.url = url }
+        var vids: List<Video> = emptyList()
+        try {
+            val out = ArrayList<Video>()
+            for (h in s.getHosterList(ep)) {
+                try {
+                    out.addAll(s.getVideoList(h))
+                } catch (e: UnsupportedOperationException) {
+                    throw e
+                } catch (e: Exception) {
+                    // one broken host must not hide the others
+                }
+            }
+            vids = out
+        } catch (e: UnsupportedOperationException) {
+            if (s is AnimeHttpSource) vids = s.getVideoList(ep) else throw e
+        }
+        if (vids.isEmpty() && s is AnimeHttpSource) {
+            vids = try { s.getVideoList(ep) } catch (_: Exception) { emptyList() }
+        }
         val streams = JSONArray()
         val subs = JSONArray()
         val seen = HashSet<String>()
         for (v0 in vids) {
             var v: Video = v0
-            if (v.videoUrl.isNullOrEmpty() && s is AnimeHttpSource) {
+            if (v.videoUrl.isEmpty() && s is AnimeHttpSource) {
                 v = try { s.resolveVideo(v) ?: v } catch (_: Exception) { v }
             }
-            val u = v.videoUrl?.takeIf { it.isNotBlank() } ?: v.url
+            val u = v.videoUrl
             if (u.isBlank() || !seen.add(u)) continue
             val h = JSONObject()
             v.headers?.let { hh -> for (i in 0 until hh.size) h.put(hh.name(i), hh.value(i)) }
-            streams.put(JSONObject().put("url", u).put("label", v.quality.ifBlank { "Auto" }).put("headers", h))
+            val label = v.videoTitle.ifBlank { v.resolution?.let { "${it}p" } ?: "Auto" }
+            streams.put(JSONObject().put("url", u).put("label", label).put("headers", h))
             for (t in v.subtitleTracks) subs.put(JSONObject().put("url", t.url).put("lang", t.lang))
         }
         if (streams.length() == 0) error("The extension returned no playable video")

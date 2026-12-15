@@ -2,7 +2,14 @@ package eu.kanade.tachiyomi.animesource.online
 
 import eu.kanade.tachiyomi.animesource.AnimeCatalogueSource
 import eu.kanade.tachiyomi.animesource.model.AnimeFilterList
+import android.graphics.Bitmap
+import eu.kanade.tachiyomi.animesource.model.AnimeRelation
 import eu.kanade.tachiyomi.animesource.model.AnimesPage
+import eu.kanade.tachiyomi.animesource.model.Hoster
+import eu.kanade.tachiyomi.animesource.model.HttpServer
+import eu.kanade.tachiyomi.animesource.model.SAnimeEpisodeUpdate
+import eu.kanade.tachiyomi.animesource.model.SAnimeSeasonUpdate
+import eu.kanade.tachiyomi.animesource.model.ThumbnailInfo
 import eu.kanade.tachiyomi.animesource.model.SAnime
 import eu.kanade.tachiyomi.animesource.model.SEpisode
 import eu.kanade.tachiyomi.animesource.model.Video
@@ -41,6 +48,8 @@ abstract class AnimeHttpSource : AnimeCatalogueSource {
 
     abstract override val lang: String
 
+    override val supportsRelatedAnime: Boolean get() = false
+
     override val id: Long by lazy { generateId(name, lang, versionId) }
 
     val headers: Headers by lazy { headersBuilder().build() }
@@ -63,7 +72,7 @@ abstract class AnimeHttpSource : AnimeCatalogueSource {
     // ---- popular
     override suspend fun getPopularAnime(page: Int): AnimesPage = fetchPopularAnime(page).awaitSingleCompat()
 
-    override fun fetchPopularAnime(page: Int): Observable<AnimesPage> =
+    open fun fetchPopularAnime(page: Int): Observable<AnimesPage> =
         client.newCall(popularAnimeRequest(page)).asObservableSuccess().map { popularAnimeParse(it) }
 
     protected abstract fun popularAnimeRequest(page: Int): Request
@@ -73,7 +82,7 @@ abstract class AnimeHttpSource : AnimeCatalogueSource {
     override suspend fun getSearchAnime(page: Int, query: String, filters: AnimeFilterList): AnimesPage =
         fetchSearchAnime(page, query, filters).awaitSingleCompat()
 
-    override fun fetchSearchAnime(page: Int, query: String, filters: AnimeFilterList): Observable<AnimesPage> =
+    open fun fetchSearchAnime(page: Int, query: String, filters: AnimeFilterList): Observable<AnimesPage> =
         client.newCall(searchAnimeRequest(page, query, filters)).asObservableSuccess().map { searchAnimeParse(it) }
 
     protected abstract fun searchAnimeRequest(page: Int, query: String, filters: AnimeFilterList): Request
@@ -82,25 +91,25 @@ abstract class AnimeHttpSource : AnimeCatalogueSource {
     // ---- latest
     override suspend fun getLatestUpdates(page: Int): AnimesPage = fetchLatestUpdates(page).awaitSingleCompat()
 
-    override fun fetchLatestUpdates(page: Int): Observable<AnimesPage> =
+    open fun fetchLatestUpdates(page: Int): Observable<AnimesPage> =
         client.newCall(latestUpdatesRequest(page)).asObservableSuccess().map { latestUpdatesParse(it) }
 
     protected abstract fun latestUpdatesRequest(page: Int): Request
     protected abstract fun latestUpdatesParse(response: Response): AnimesPage
 
     // ---- details
-    override suspend fun getAnimeDetails(anime: SAnime): SAnime = fetchAnimeDetails(anime).awaitSingleCompat()
+    open suspend fun getAnimeDetails(anime: SAnime): SAnime = fetchAnimeDetails(anime).awaitSingleCompat()
 
-    override fun fetchAnimeDetails(anime: SAnime): Observable<SAnime> =
+    open fun fetchAnimeDetails(anime: SAnime): Observable<SAnime> =
         client.newCall(animeDetailsRequest(anime)).asObservableSuccess().map { animeDetailsParse(it).apply { initialized = true } }
 
     open fun animeDetailsRequest(anime: SAnime): Request = GET(baseUrl + anime.url, headers)
     protected abstract fun animeDetailsParse(response: Response): SAnime
 
     // ---- episodes
-    override suspend fun getEpisodeList(anime: SAnime): List<SEpisode> = fetchEpisodeList(anime).awaitSingleCompat()
+    open suspend fun getEpisodeList(anime: SAnime): List<SEpisode> = fetchEpisodeList(anime).awaitSingleCompat()
 
-    override fun fetchEpisodeList(anime: SAnime): Observable<List<SEpisode>> {
+    open fun fetchEpisodeList(anime: SAnime): Observable<List<SEpisode>> {
         return if (anime.status != SAnime.LICENSED) {
             client.newCall(episodeListRequest(anime)).asObservableSuccess().map { episodeListParse(it) }
         } else {
@@ -111,14 +120,36 @@ abstract class AnimeHttpSource : AnimeCatalogueSource {
     protected open fun episodeListRequest(anime: SAnime): Request = GET(baseUrl + anime.url, headers)
     protected abstract fun episodeListParse(response: Response): List<SEpisode>
 
-    // ---- videos
-    override suspend fun getVideoList(episode: SEpisode): List<Video> = fetchVideoList(episode).awaitSingleCompat()
+    // ---- hosters / videos (new API) with fallbacks to the legacy (v14) API
+    override suspend fun getHosterList(episode: SEpisode): List<Hoster> =
+        client.newCall(hosterListRequest(episode)).awaitSuccess().use { hosterListParse(it) }
 
-    override fun fetchVideoList(episode: SEpisode): Observable<List<Video>> =
+    protected open fun hosterListRequest(episode: SEpisode): Request = videoListRequest(episode)
+
+    protected open fun hosterListParse(response: Response): List<Hoster> =
+        listOf(Hoster(hosterName = "", videoList = videoListParse(response)))
+
+    override suspend fun getVideoList(hoster: Hoster): List<Video> {
+        hoster.videoList?.let { return it }
+        return client.newCall(videoListRequest(hoster)).awaitSuccess().use { videoListParse(it, hoster) }
+    }
+
+    protected open fun videoListRequest(hoster: Hoster): Request = GET(hoster.hosterUrl, headers)
+
+    protected open fun videoListParse(response: Response, hoster: Hoster): List<Video> =
+        throw UnsupportedOperationException("videoListParse(response, hoster) is not implemented")
+
+    // legacy
+    open suspend fun getVideoList(episode: SEpisode): List<Video> =
+        fetchVideoList(episode).awaitSingleCompat()
+
+    open fun fetchVideoList(episode: SEpisode): Observable<List<Video>> =
         client.newCall(videoListRequest(episode)).asObservableSuccess().map { videoListParse(it) }
 
     protected open fun videoListRequest(episode: SEpisode): Request = GET(baseUrl + episode.url, headers)
-    protected abstract fun videoListParse(response: Response): List<Video>
+
+    protected open fun videoListParse(response: Response): List<Video> =
+        throw UnsupportedOperationException("videoListParse is not implemented")
 
     open suspend fun getVideoUrl(video: Video): String = fetchVideoUrl(video).awaitSingleCompat()
 
@@ -130,10 +161,44 @@ abstract class AnimeHttpSource : AnimeCatalogueSource {
         throw UnsupportedOperationException("videoUrlParse is not implemented")
 
     open suspend fun resolveVideo(video: Video): Video? {
-        if (!video.videoUrl.isNullOrEmpty()) return video
+        if (video.videoUrl.isNotEmpty()) return video
         val u = getVideoUrl(video)
         return video.copy(videoUrl = u)
     }
+
+    open suspend fun getVideoThumbnails(video: Video): ThumbnailInfo? = null
+    open suspend fun getImageTile(url: String): Bitmap? = null
+    open fun createHttpServer(): HttpServer? = null
+    open fun getHomeUrl(): String = baseUrl
+    open fun List<Hoster>.sortHosters(): List<Hoster> = this
+    protected open fun List<Video>.sortVideos(): List<Video> = this
+
+    // ---- seasons / updates
+    open suspend fun getSeasonList(anime: SAnime): List<SAnime> = emptyList()
+
+    override suspend fun getAnimeEpisodeUpdate(
+        anime: SAnime,
+        episodes: List<SEpisode>,
+        fetchDetails: Boolean,
+        fetchEpisodes: Boolean,
+    ): SAnimeEpisodeUpdate {
+        val a = if (fetchDetails) getAnimeDetails(anime) else anime
+        val e = if (fetchEpisodes) getEpisodeList(anime) else episodes
+        return SAnimeEpisodeUpdate(a, e)
+    }
+
+    override suspend fun getAnimeSeasonUpdate(
+        anime: SAnime,
+        seasons: List<SAnime>,
+        fetchDetails: Boolean,
+        fetchSeasons: Boolean,
+    ): SAnimeSeasonUpdate {
+        val a = if (fetchDetails) getAnimeDetails(anime) else anime
+        val s = if (fetchSeasons) getSeasonList(anime) else seasons
+        return SAnimeSeasonUpdate(a, s)
+    }
+
+    override suspend fun getRelatedAnimeList(anime: SAnime): List<AnimeRelation> = emptyList()
 
     // ---- misc
     fun SAnime.setUrlWithoutDomain(url: String) {

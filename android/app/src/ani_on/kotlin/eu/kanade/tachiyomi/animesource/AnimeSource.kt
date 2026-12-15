@@ -4,11 +4,14 @@ import android.app.Application
 import android.content.SharedPreferences
 import androidx.preference.PreferenceScreen
 import eu.kanade.tachiyomi.animesource.model.AnimeFilterList
+import eu.kanade.tachiyomi.animesource.model.AnimeRelation
 import eu.kanade.tachiyomi.animesource.model.AnimesPage
+import eu.kanade.tachiyomi.animesource.model.Hoster
 import eu.kanade.tachiyomi.animesource.model.SAnime
+import eu.kanade.tachiyomi.animesource.model.SAnimeEpisodeUpdate
+import eu.kanade.tachiyomi.animesource.model.SAnimeSeasonUpdate
 import eu.kanade.tachiyomi.animesource.model.SEpisode
 import eu.kanade.tachiyomi.animesource.model.Video
-import rx.Observable
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 
@@ -16,27 +19,33 @@ interface AnimeSource {
     val id: Long
     val name: String
     val lang: String
+    val supportsLatest: Boolean
+    val supportsRelatedAnime: Boolean
 
-    suspend fun getAnimeDetails(anime: SAnime): SAnime
-    suspend fun getEpisodeList(anime: SAnime): List<SEpisode>
-    suspend fun getVideoList(episode: SEpisode): List<Video>
+    suspend fun getAnimeEpisodeUpdate(
+        anime: SAnime,
+        episodes: List<SEpisode>,
+        fetchDetails: Boolean,
+        fetchEpisodes: Boolean,
+    ): SAnimeEpisodeUpdate
 
-    fun fetchAnimeDetails(anime: SAnime): Observable<SAnime>
-    fun fetchEpisodeList(anime: SAnime): Observable<List<SEpisode>>
-    fun fetchVideoList(episode: SEpisode): Observable<List<Video>>
+    suspend fun getAnimeSeasonUpdate(
+        anime: SAnime,
+        seasons: List<SAnime>,
+        fetchDetails: Boolean,
+        fetchSeasons: Boolean,
+    ): SAnimeSeasonUpdate
+
+    suspend fun getRelatedAnimeList(anime: SAnime): List<AnimeRelation>
+    suspend fun getHosterList(episode: SEpisode): List<Hoster>
+    suspend fun getVideoList(hoster: Hoster): List<Video>
 }
 
 interface AnimeCatalogueSource : AnimeSource {
-    val supportsLatest: Boolean
-
     suspend fun getPopularAnime(page: Int): AnimesPage
     suspend fun getSearchAnime(page: Int, query: String, filters: AnimeFilterList): AnimesPage
     suspend fun getLatestUpdates(page: Int): AnimesPage
     fun getFilterList(): AnimeFilterList
-
-    fun fetchPopularAnime(page: Int): Observable<AnimesPage>
-    fun fetchSearchAnime(page: Int, query: String, filters: AnimeFilterList): Observable<AnimesPage>
-    fun fetchLatestUpdates(page: Int): Observable<AnimesPage>
 }
 
 interface AnimeSourceFactory {

@@ -60,9 +60,19 @@ abstract class ParsedAnimeHttpSource : AnimeHttpSource() {
         return document.select(videoListSelector()).map { videoFromElement(it) }
     }
 
-    protected abstract fun videoListSelector(): String
-    protected abstract fun videoFromElement(element: Element): Video
+    protected open fun videoListSelector(): String =
+        throw UnsupportedOperationException("videoListSelector is not implemented")
+
+    protected open fun videoFromElement(element: Element): Video =
+        throw UnsupportedOperationException("videoFromElement is not implemented")
+
+    protected open fun seasonListSelector(): String =
+        throw UnsupportedOperationException("seasonListSelector is not implemented")
+
+    protected open fun seasonFromElement(element: Element): SAnime =
+        throw UnsupportedOperationException("seasonFromElement is not implemented")
 
     override fun videoUrlParse(response: Response): String = videoUrlParse(response.asJsoup())
-    protected abstract fun videoUrlParse(document: Document): String
+    protected open fun videoUrlParse(document: Document): String =
+        throw UnsupportedOperationException("videoUrlParse is not implemented")
 }
